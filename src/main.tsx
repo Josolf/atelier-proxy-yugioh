@@ -1,24 +1,32 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { X, Download, Layers3, LayoutGrid, Check, LoaderCircle, Trash2, FolderOpen, CircleHelp, RotateCcw, Power } from "lucide-react";
+import { X, Download, Layers3, LayoutGrid, Check, LoaderCircle, Trash2, FolderOpen, CircleHelp, RotateCcw, Power, BarChart3, FileText } from "lucide-react";
 import JSZip from "jszip";
-import { normalize, parseDeckText, printPages, CARD_BACK_KEY, expandDeck, MAX_DECK_SIZE, cardFields } from "./domain.mjs";
+import { normalize, parseSheetRange, parseDeckText, printPages, CARD_BACK_KEY, expandDeck, MAX_DECK_SIZE, cardFields } from "./domain.mjs";
 import { renderCard, renderKey, loadCardBack, type Entry, type CardData, type Rendered } from "./render";
 import { createPdf } from "./pdf.mjs";
+import { createCalibrationPdf } from "./calibration.mjs";
 import { createCombinedPdf } from "./multi-deck.mjs";
 import { packDecks, unpackDecks, parseYdk, sectionOf, SECTIONS } from './deck-transfer.mjs';
 
-import { moveEntry, sectionTitle } from './deck-sections.mjs';
+import { moveEntry, sectionTitle, entriesForSection } from './deck-sections.mjs';
 import { deckRestrictions } from './deck-restrictions.mjs';
 import { selectedEntries, printableEntries } from './export-selection.mjs';
 import { loadWorkspace, saveWorkspace, listDecks, createDeck, loadDeck, renameDeck, deleteDeck, importDecks } from "./storage";
 import type { Settings, Picture, CatalogStatus } from "./app/types";
-import { api, post, defaults, download, fileName, searchable, validateWorkspace } from "./app/api";
+import { api, post, defaults, download, fileName, validateWorkspace } from "./app/api";
 
 import { ArtEditor } from "./app/dialogs/ArtEditor";
+import { useCardSearch } from "./app/useCardSearch";
+import { usePreferences } from "./app/usePreferences";
+import { useStoredState } from "./app/useStoredState";
+import { RecentDecksMenu } from "./app/RecentDecksMenu";
+import { ThemeToggle } from "./app/ThemeToggle";
 import { CardDetailsDialog } from "./app/dialogs/CardDetailsDialog";
 import { HelpDialog } from "./app/dialogs/HelpDialog";
 import { QuitDialog } from "./app/dialogs/QuitDialog";
+import { ExportListDialog } from "./app/dialogs/ExportListDialog";
+import { CompareDialog } from "./app/dialogs/CompareDialog";
 import { ClearDialog } from "./app/dialogs/ClearDialog";
 import { ExportSelectionDialog } from "./app/dialogs/ExportSelectionDialog";
 import { LibraryDialog } from "./app/dialogs/LibraryDialog";
@@ -29,6 +37,7 @@ import { DeckSections } from "./app/panels/DeckSections";
 import { SheetPreview } from "./app/panels/SheetPreview";
 import { PrintPanel } from "./app/panels/PrintPanel";
 import { DeckWelcome } from "./app/panels/DeckWelcome";
+import { StatsView } from "./app/panels/StatsView";
 import "./style.css";
 
 const sampleIds = [
@@ -70,42 +79,34 @@ function App() {
   const [missingLanguage,setMissingLanguage]=useState('fr');
   const [includedSections,setIncludedSections]=useState<string[]>(['main','extra','side']);
   const [printUrl, setPrintUrl] = useState("");
+  const [comparison, setComparison] = useState<[any, any] | null>(null);
+  async function compareSelected() {
+    if (busy || exportDeckIds.length !== 2) return;
+    setBusy("Comparaison des decks…");
+    try {
+      setComparison((await Promise.all(exportDeckIds.map(readExportDeck))) as [any, any]);
+    } catch (e: any) {
+      setLibraryError(e.message);
+    } finally {
+      setBusy("");
+    }
+  }
+  const [undo, setUndo] = useState<{ label: string; entries: Entry[]; deckId: string } | null>(null);
+  const [deckView, setDeckView] = useStoredState("atelier.deckView", { sort: "type", hideDisabled: false });
+  const [sheetRange, setSheetRange] = useState("");
   const [entries, setEntries] = useState<Entry[]>([]),
     [name, setName] = useState("Mon deck de test"),
     [settings, setSettings] = useState<Settings>(defaults);
   const [hydrated, setHydrated] = useState(false),
     [saved, setSaved] = useState("Chargement…");
-  const [q, setQ] = useState(""),
-    [results, setResults] = useState<CardData[]>([]),
-    [totalResults, setTotalResults] = useState(0),
-    [searchBusy, setSearchBusy] = useState(false),
-    [searchError, setSearchError] = useState(""),
-    [offset, setOffset] = useState(0),
-    [searchRevision, setSearchRevision] = useState(0);
   const [catalogInfo, setCatalogInfo] = useState<CatalogStatus>();
+  const cardSearch = useCardSearch(setCatalogInfo);
+  const search = cardSearch.search;
   const [serverDown, setServerDown] = useState(false);
   const [closed, setClosed] = useState(false);
   const checkServer = useRef<() => void>(() => {});
   const [catalogRefreshing, setCatalogRefreshing] = useState(false);
   const [readingCard,setReadingCard]=useState<CardData|null>(null);
-  const [completions,setCompletions]=useState<{id:number;name:string;name_en?:string}[]>([]);
-  const [completionOpen,setCompletionOpen]=useState(false);
-  const [completionIndex,setCompletionIndex]=useState(-1);
-  const [completionApproximate,setCompletionApproximate]=useState(false);
-  const showCompletions=completionOpen&&completions.length>0;
-  function completeName(name:string){search(name);setCompletionOpen(false);setCompletionIndex(-1);searchInput.current?.focus();}
-  useEffect(()=>{
-    setCompletions([]);setCompletionIndex(-1);
-    if(q.trim().length<2)return;
-    const controller=new AbortController();
-    const timer=setTimeout(()=>{
-      fetch(`/api/cards/autocomplete?q=${encodeURIComponent(q)}`,{signal:controller.signal})
-        .then(async r=>{if(!r.ok)throw Error('Suggestions indisponibles');return r.json();})
-        .then(r=>{if(!controller.signal.aborted){setCompletions(r.data);setCompletionApproximate(!!r.approximate);}})
-        .catch(()=>{}); // The full search remains available if suggestions fail.
-    },180);
-    return ()=>{clearTimeout(timer);controller.abort();};
-  },[q,searchRevision]);
   const dragging=useRef<any>(null);
   const [draggingEntry,setDraggingEntry]=useState(false);
   const [deleteHover,setDeleteHover]=useState(false);
@@ -134,8 +135,7 @@ function App() {
     event.preventDefault();finishDrag();
     if(busy||payload.kind!=='entry')return;
     const removed=entries.find(e=>e.key===payload.key);
-    setEntries(current=>current.filter(e=>e.key!==payload.key));
-    if(removed)setMessage(`${removed.card.name} : ${removed.quantity} exemplaire(s) retiré(s) du deck.`);
+    if(removed)removeEntry(removed);
   }
   function dropCard(event:React.DragEvent,section:string) {
     event.preventDefault();event.stopPropagation();const payload=dragging.current;finishDrag();
@@ -148,7 +148,6 @@ function App() {
     }catch(e:any){setError(e.message);}
   }
   const [banlist,setBanlist]=useState<any>(null);
-  const [approximateSearch,setApproximateSearch]=useState(false);
   const restrictionWarnings=deckRestrictions(entries,banlist);
   const [banBusy,setBanBusy]=useState(false);
   async function updateBanlist() {
@@ -163,20 +162,17 @@ function App() {
     fetch('/api/banlist',{signal:controller.signal}).then(async r=>{if(!r.ok)throw Error('Banlist indisponible.');return r.json();}).then(setBanlist).catch(e=>{if(e.name!=='AbortError')setBanlist({available:false,error:e.message});}).finally(()=>{if(!controller.signal.aborted)setBanBusy(false);});
     return ()=>controller.abort();
   },[]);
-  const [searchWarning, setSearchWarning] = useState("");
-  const [searchQuantities, setSearchQuantities] = useState<
-    Record<number, number>
-  >({});
-  const [view, setView] = useState<"cards" | "pages">("cards"),
+  const [view, setView] = useState<"cards" | "pages" | "stats">("cards"),
     [page, setPage] = useState(0),
     [pictures, setPictures] = useState<Record<string, Picture>>({}),
     [renderRevision, setRenderRevision] = useState(0);
+  const { favoriteIds, favoriteCards, recentCards, toggleFavorite, noteAdded } = usePreferences((message) => setError(message));
   const [busy, setBusy] = useState(""),
     [message, setMessage] = useState(""),
     [error, setError] = useState(""),
     [editor, setEditor] = useState<Entry>(),
     [dialog, setDialog] = useState<
-      "import" | "help" | "clear" | "library" | "transfer" | "quit" | null
+      "import" | "help" | "clear" | "library" | "transfer" | "quit" | "list" | null
     >(null),
     [importText, setImportText] = useState(""),
     [importErrors, setImportErrors] = useState<string[]>([]);
@@ -186,8 +182,15 @@ function App() {
     pageCount = Math.ceil(printableEntries(entries).reduce((n,e)=>n+e.quantity,0) / 9) * (settings.duplex ? 2 : 1);
   const readyCount = entries.filter(
     (e) =>
-      pictures[e.key]?.signature === renderKey(e) && pictures[e.key]?.result,
+      pictures[e.key]?.signature === renderKey(e, 350, settings.mark) && pictures[e.key]?.result,
   ).length;
+  const sheetTotal = Math.ceil(printableEntries(selectedEntries(entries, exportSelections[deckId])).reduce((n, e) => n + e.quantity, 0) / 9);
+  let sheetRangeError = "";
+  try {
+    parseSheetRange(sheetRange, sheetTotal);
+  } catch (e: any) {
+    sheetRangeError = e.message;
+  }
   const canExport =
     printableEntries(selectedEntries(entries,exportSelections[deckId])).length > 0 && !busy;
   const previewPlan = useMemo(
@@ -219,7 +222,11 @@ function App() {
     const t = setTimeout(
       () =>
         saveWorkspace({ version: 1, deckId, entries, name, settings }).then(
-          () => {
+          (value: any) => {
+            if (value?.recreated) {
+              setDeckId(value.id);
+              setMessage("Le fichier de ce deck avait disparu : il a été réenregistré comme nouveau deck, sans perte.");
+            }
             if (active) setSaved("Enregistré sur cet appareil");
           },
           (e) => {
@@ -249,6 +256,8 @@ function App() {
     setPage(0);
     setPictures({});
     setPrintUrl("");
+    setSheetRange("");
+    setUndo(null);
     setError("");
   }
   async function showLibrary() {
@@ -348,52 +357,29 @@ function App() {
     }
   }
   useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), 10000);
+    return () => clearTimeout(t);
+  }, [undo]);
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      const target = event.target as HTMLElement;
+      if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.key.toLowerCase() !== "z") return;
+      // Text fields keep their own undo; dialogs keep their own state.
+      if (target.closest("input, textarea, select, [contenteditable], dialog")) return;
+      if (undo) {
+        event.preventDefault();
+        restoreUndo();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  useEffect(() => {
     if (!message) return;
     const t = setTimeout(() => setMessage(""), 4500);
     return () => clearTimeout(t);
   }, [message]);
-  useEffect(() => {
-    if (!searchable(q)) {
-      setResults([]);
-      setTotalResults(0);
-      setSearchBusy(false);
-      setSearchError("");
-      setSearchWarning("");
-      return;
-    }
-    const controller = new AbortController();
-    setSearchBusy(true);
-    setSearchError("");
-    setSearchWarning("");
-    const timer = setTimeout(
-      () =>
-        api(
-          `q=${encodeURIComponent(q)}&offset=${offset}`,
-          controller.signal,
-        ).then(
-          (r) => {
-            setResults(r.data);
-            setApproximateSearch(!!r.approximate);
-            setTotalResults(r.total);
-            if (r.catalog) setCatalogInfo(r.catalog);
-            setSearchWarning(r.warning || "");
-            setSearchBusy(false);
-          },
-          (e) => {
-            if (e.name !== "AbortError") {
-              setSearchError(e.message);
-              setResults([]);
-              setSearchBusy(false);
-            }
-          },
-        ),
-      300,
-    );
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [q, offset, searchRevision]);
   useEffect(() => {
     const controller = new AbortController();
     const update = () =>
@@ -457,49 +443,54 @@ function App() {
       if (!response.ok)
         throw new Error(info.error || "Actualisation impossible.");
       setCatalogInfo(info);
-      setSearchRevision((r) => r + 1);
+      cardSearch.refresh();
     } catch (e: any) {
-      setSearchWarning(e.message);
+      cardSearch.setWarning(e.message);
     } finally {
       setCatalogRefreshing(false);
     }
   }
   useEffect(() => {
     let active = true;
+    // Finished cards are shown in small batches: one re-render per batch rather
+    // than per card keeps typing and scrolling fluid while a deck is composed.
+    let batch: Record<string, Picture> = {};
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const flush = () => {
+      timer = undefined;
+      const ready = batch;
+      batch = {};
+      if (active && Object.keys(ready).length) setPictures((p) => ({ ...p, ...ready }));
+    };
+    const show = (key: string, picture: Picture) => {
+      batch[key] = picture;
+      timer ??= setTimeout(flush, 120);
+    };
     (async () => {
-      for (const entry of entries) {
+      // Compose in the order cards are displayed: the top of the deck appears first.
+      for (const entry of SECTIONS.flatMap((s) => entriesForSection(entries, s, deckView))) {
         if (!active) return;
-        const signature = renderKey(entry);
-        if (
-          pictures[entry.key]?.signature === signature &&
-          pictures[entry.key]?.result
-        )
-          continue;
+        const signature = renderKey(entry, 350, settings.mark);
+        if (pictures[entry.key]?.signature === signature && pictures[entry.key]?.result) continue;
         try {
-          const result = await renderCard(entry);
-          if (active)
-            setPictures((p) => ({ ...p, [entry.key]: { signature, result } }));
+          show(entry.key, { signature, result: await renderCard(entry, 350, settings.mark) });
         } catch (e: any) {
-          if (active)
-            setPictures((p) => ({
-              ...p,
-              [entry.key]: { signature, error: e.message },
-            }));
+          show(entry.key, { signature, error: e.message });
         }
+        // Let the browser handle input between two compositions.
+        await new Promise((resolve) => setTimeout(resolve, 0));
       }
+      flush();
     })();
     return () => {
       active = false;
+      if (timer) clearTimeout(timer);
     };
-  }, [entries, renderRevision]);
+  }, [entries, renderRevision, settings.mark]);
   useEffect(
     () => setPage((p) => Math.max(0, Math.min(p, pageCount - 1))),
     [pageCount],
   );
-  function search(value: string) {
-    setQ(value);
-    setOffset(0);
-  }
   function addCard(card: CardData, quantity = 1, destination = sectionOf({card})) {
     try {
       cardFields(card);
@@ -534,10 +525,28 @@ function App() {
               },
             ],
       );
+      noteAdded(card);
       setMessage(`${quantity} × ${card.name} ajouté${quantity > 1 ? "s" : ""}`);
     } catch (e: any) {
       setError(e.message);
     }
+  }
+  // Removals keep the previous entries for "Annuler" / Ctrl+Z (one level, this deck only).
+  function changeWithUndo(next: Entry[], label: string) {
+    setUndo({ label, entries, deckId });
+    setEntries(next);
+  }
+  function removeEntry(entry: Entry) {
+    changeWithUndo(
+      entries.filter((e) => e.key !== entry.key),
+      `${entry.card.name} : ${entry.quantity} exemplaire${entry.quantity > 1 ? "s" : ""} retiré${entry.quantity > 1 ? "s" : ""}.`,
+    );
+  }
+  function restoreUndo() {
+    if (!undo || undo.deckId !== deckId || busy) return;
+    setEntries(undo.entries);
+    setUndo(null);
+    setMessage("Suppression annulée.");
   }
   function quantity(key: string, n: number) {
     const entry = entries.find((e) => e.key === key)!;
@@ -586,6 +595,7 @@ function App() {
       const next = [...entries],
         failed: string[] = [],
         unresolved: string[] = [];
+      let unresolvedHeading = "";
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
         setBusy(`Recherche ${i + 1}/${lines.length}…`);
@@ -610,7 +620,9 @@ function App() {
                 : "Aucune carte trouvée.",
             );
           cardFields(card);
-          const found = next.find((e) => e.card.id === card.id && !e.customArt && (e.card.languageChoice || 'fr') === (card.languageChoice || 'fr') && sectionOf(e) === sectionOf({card}));
+          // A heading in the list ("Side Deck") wins over the automatic Main/Extra choice.
+          const section = (line as any).section || sectionOf({ card });
+          const found = next.find((e) => e.card.id === card.id && !e.customArt && (e.card.languageChoice || 'fr') === (card.languageChoice || 'fr') && sectionOf(e) === section);
           if (found) {
             const at = next.indexOf(found);
             next[at] = { ...found, quantity: found.quantity + line.quantity };
@@ -619,10 +631,15 @@ function App() {
               key: crypto.randomUUID(),
               card,
               quantity: line.quantity,
+              section,
               artId: card.card_images[0].id,
             });
         } catch (e: any) {
           failed.push(`${line.name} : ${e.message}`);
+          // Keep the section heading so the corrected list lands in the same section.
+          const heading = (line as any).section ? sectionTitle((line as any).section) : "";
+          if (heading && unresolvedHeading !== heading) unresolved.push(heading);
+          unresolvedHeading = heading;
           unresolved.push(`${line.quantity}x ${line.name}`);
         }
       }
@@ -721,7 +738,7 @@ function App() {
     for (let i = 0; i < snapshot.length; i++) {
       setBusy(`Préparation des cartes ${i + 1}/${snapshot.length}…`);
       if (!images.has(snapshot[i].key))
-        images.set(snapshot[i].key, await renderCard(snapshot[i], options.dpi));
+        images.set(snapshot[i].key, await renderCard(snapshot[i], options.dpi, options.mark));
     }
     if (options.duplex) images.set(CARD_BACK_KEY, await loadCardBack());
     return images;
@@ -757,6 +774,22 @@ function App() {
       if (e.name !== 'AbortError') setLibraryError(`Export interrompu : ${e.message}`);
     } finally { setBusy(''); }
   }
+  // Sheets of a printable snapshot, and the entries that appear on chosen sheets.
+  const sheetsOf = (snapshot: Entry[]) => Math.ceil(expandDeck(snapshot).length / 9);
+  function onSheets(snapshot: Entry[], sheets: Set<number> | null) {
+    if (!sheets) return snapshot;
+    const keys = new Set(expandDeck(snapshot).filter((_, i) => sheets.has(Math.floor(i / 9))).map((e) => e.key));
+    return snapshot.filter((e) => keys.has(e.key));
+  }
+  async function downloadCalibration() {
+    try {
+      const bytes = await createCalibrationPdf(settings);
+      download(new Blob([bytes as BlobPart], { type: "application/pdf" }), "calibration-recto-verso.pdf");
+      setMessage("Feuille de calibration téléchargée : imprimez ses 2 pages en recto-verso.");
+    } catch (e: any) {
+      setError(e.message);
+    }
+  }
   async function exportZip() {
     let handle: any;
     try {
@@ -781,14 +814,16 @@ function App() {
     setBusy("Préparation de l’archive…");
     setError("");
     try {
-      const images = await prepareImages(snapshot);
-      const options = { ...settings, name };
+      const sheets = parseSheetRange(sheetRange, sheetsOf(snapshot));
+      const images = await prepareImages(onSheets(snapshot, sheets));
+      const options = { ...settings, name, sheets: sheets && [...sheets] };
       const zip = new JSZip();
       if(snapshot.length)zip.file(
         `${fileName(name)}.pdf`,
         await createPdf(snapshot, images, options),
       );
-      for (let p = 0; p < Math.ceil(expandDeck(snapshot).length / 9); p++) {
+      for (let p = 0; p < sheetsOf(snapshot); p++) {
+        if (sheets && !sheets.has(p)) continue;
         setBusy(`Création de la planche ${p + 1}…`);
         zip.file(
           `planches/planche-${String(p + 1).padStart(2, "0")}.pdf`,
@@ -805,7 +840,9 @@ function App() {
       );
       zip.file(
         "LIRE-AVANT-IMPRESSION.txt",
-        `Papier A4 portrait. Taille réelle / 100 %. Désactiver Ajuster à la page, les en-têtes et les pieds de page du navigateur. Chaque carte mesure 59 x 86 mm. Vérifiez la réglette de 50 mm sur une première feuille.\n\nFond perdu ${settings.bleedStyle === "edge" ? "par prolongement des bordures" : "noir"} : ${settings.bleed} mm par côté, à l'extérieur du format final. Découpez à 59 x 86 mm selon les repères ou une matrice de cette taille, jamais selon le bord extérieur du fond perdu. L'image de la carte n'est ni agrandie ni réduite.\n\n${settings.duplex ? `RECTO-VERSO : retourner sur les bords ${settings.flip === "short" ? "courts" : "longs"} dans le pilote de l'imprimante. Le PDF alterne recto 1, verso 1, recto 2, verso 2, etc. Chaque fichier du dossier planches contient une paire recto/verso, même pour une feuille incomplète. Les positions sont retournées, jamais l'image en miroir. Le même fond perdu est appliqué aux deux faces. Vérifiez l'alignement par transparence sur une première feuille ; les décalages mécaniques de l'imprimante ne sont pas corrigés automatiquement. Papier compatible recto-verso requis, pas le support siliconé d'une étiquette adhésive.\n\n` : "RECTO SEUL : désactiver le recto-verso dans le pilote.\n\n"}Résolution de composition : ${settings.dpi} ppp. Les illustrations, textures et dos restent limités par leurs fichiers sources (dos : 927 x 1353 pixels). Le texte est recomposé. PDF RVB, sans conversion CMJN ni certification PDF/X : confirmer les exigences de l'imprimeur.\n\nLe PDF principal contient toutes les pages. Le dossier planches contient les mêmes feuilles séparément. Ne pas imprimer les deux.\n\nProxies pour tests personnels. Données : YGOPRODeck. Rendu : YGO Carder (lauqerm). Modèles : Grezar, 9558able, SlackerMagician et icycatelf. Dos TCG : Konami, image issue de https://yugipedia.com/wiki/File:Back-EN.png .`,
+        `Papier A4 portrait. Taille réelle / 100 %. Désactiver Ajuster à la page, les en-têtes et les pieds de page du navigateur. Chaque carte mesure 59 x 86 mm. Vérifiez la réglette de 50 mm sur une première feuille.\n\nFond perdu ${settings.bleedStyle === "edge" ? "par prolongement des bordures" : "noir"} : ${settings.bleed} mm par côté, à l'extérieur du format final. Découpez à 59 x 86 mm selon les repères ou une matrice de cette taille, jamais selon le bord extérieur du fond perdu. L'image de la carte n'est ni agrandie ni réduite.\n\n${settings.duplex ? `RECTO-VERSO : retourner sur les bords ${settings.flip === "short" ? "courts" : "longs"} dans le pilote de l'imprimante. Le PDF alterne recto 1, verso 1, recto 2, verso 2, etc. Chaque fichier du dossier planches contient une paire recto/verso, même pour une feuille incomplète. Les positions sont retournées, jamais l'image en miroir. Le même fond perdu est appliqué aux deux faces. Vérifiez l'alignement par transparence sur une première feuille ; les décalages mécaniques de l'imprimante ne sont pas corrigés automatiquement. Papier compatible recto-verso requis, pas le support siliconé d'une étiquette adhésive.\n\n` : "RECTO SEUL : désactiver le recto-verso dans le pilote.\n\n"}Résolution de composition : ${settings.dpi} ppp. Les illustrations, textures et dos restent limités par leurs fichiers sources (dos : 927 x 1353 pixels). Le texte est recomposé. PDF RVB, sans conversion CMJN ni certification PDF/X : confirmer les exigences de l'imprimeur.\n\n${sheets ? `SÉLECTION : seules les planches ${sheetRange.trim()} sont incluses dans ce ZIP.
+
+` : ""}Le PDF principal contient toutes les pages. Le dossier planches contient les mêmes feuilles séparément. Ne pas imprimer les deux.\n\nProxies pour tests personnels. Données : YGOPRODeck. Rendu : YGO Carder (lauqerm). Modèles : Grezar, 9558able, SlackerMagician et icycatelf. Dos TCG : Konami, image issue de https://yugipedia.com/wiki/File:Back-EN.png .`,
       );
       const blob = await zip.generateAsync({
         type: "blob",
@@ -833,7 +870,8 @@ function App() {
     setBusy("Préparation de l’impression…");
     setError("");
     try {
-      const images = await prepareImages(snapshot);
+      const sheets = parseSheetRange(sheetRange, sheetsOf(snapshot));
+      const images = await prepareImages(onSheets(snapshot, sheets));
       const encoded = await Promise.all(
         Array.from(images)
           .filter(([key]) => key !== CARD_BACK_KEY)
@@ -857,6 +895,7 @@ function App() {
         })),
         images: encoded,
         settings,
+        sheets: sheets && [...sheets],
       });
       if (body.length > 145 * 1024 * 1024)
         throw new Error(
@@ -884,7 +923,7 @@ function App() {
     }
   }
   const latestPicture = (e: Entry) =>
-    pictures[e.key]?.signature === renderKey(e) ? pictures[e.key] : undefined;
+    pictures[e.key]?.signature === renderKey(e, 350, settings.mark) ? pictures[e.key] : undefined;
   return (
     <div className="app" onDragOver={outsideDrag} onDrop={outsideDrop} onDragLeave={e=>{if(!e.relatedTarget)setDeleteHover(false);}}>
       {draggingEntry && <div className={`drag-removal-hint ${deleteHover?'active':''}`} role="status"><Trash2 size={18}/><span>{deleteHover?'Relâchez pour retirer la carte et tous ses exemplaires':'Déposez hors des sections pour retirer la carte'}<small>Échap pour annuler</small></span></div>}
@@ -919,14 +958,18 @@ function App() {
           </span>
         </a>
         <div className="top-actions">
-          <button
-            className="button secondary"
-            disabled={!hydrated || !!busy}
-            onClick={showLibrary}
-          >
-            <FolderOpen size={17} />
-            Mes decks
-          </button>
+          <div className="split-button">
+            <button
+              className="button secondary"
+              aria-label="Mes decks"
+              disabled={!hydrated || !!busy}
+              onClick={showLibrary}
+            >
+              <FolderOpen size={17} />
+              <span>Mes decks</span>
+            </button>
+            <RecentDecksMenu deckId={deckId} disabled={!hydrated || !!busy} onOpen={switchDeck} onLibrary={showLibrary} />
+          </div>
           <span className="local-status">
             <span />
             {saved}
@@ -935,13 +978,14 @@ function App() {
             <CircleHelp size={17} />
             <span>Guide d’impression</span>
           </button>
+          <ThemeToggle />
           <button className="icon-button" title="Quitter Atelier Proxy" aria-label="Quitter Atelier Proxy" disabled={!!busy} onClick={() => setDialog("quit")}>
             <Power size={18} />
           </button>
         </div>
       </header>
       <main className="workspace">
-        <SearchPanel q={q} search={search} setCompletions={setCompletions} setCompletionOpen={setCompletionOpen} setCompletionIndex={setCompletionIndex} completions={completions} completionIndex={completionIndex} completeName={completeName} showCompletions={showCompletions} completionApproximate={completionApproximate} searchInput={searchInput} catalogInfo={catalogInfo} catalogRefreshing={catalogRefreshing} refreshCatalog={refreshCatalog} busy={busy} setDialog={setDialog} setImportErrors={setImportErrors} searchWarning={searchWarning} searchBusy={searchBusy} searchError={searchError} setSearchRevision={setSearchRevision} results={results} approximateSearch={approximateSearch} totalResults={totalResults} startDrag={startDrag} finishDrag={finishDrag} setReadingCard={setReadingCard} banlist={banlist} searchQuantities={searchQuantities} setSearchQuantities={setSearchQuantities} addCard={addCard} offset={offset} setOffset={setOffset} />
+        <SearchPanel search={cardSearch} searchInput={searchInput} catalogInfo={catalogInfo} catalogRefreshing={catalogRefreshing} refreshCatalog={refreshCatalog} busy={busy} onPasteList={() => { setDialog("import"); setImportErrors([]); }} startDrag={startDrag} finishDrag={finishDrag} onRead={setReadingCard} banlist={banlist} addCard={addCard} favorites={favoriteIds} toggleFavorite={toggleFavorite} favoriteCards={favoriteCards} recentCards={recentCards} />
         <section className="deck-panel">
           {!hydrated && <p role="status">Chargement de votre bibliothèque…</p>}
           <div className="deck-heading">
@@ -980,6 +1024,15 @@ function App() {
               >
                 <Download size={18} />
               </button>
+              <button
+                className="icon-button"
+                title="Exporter la liste (texte, .ydk, ydke://)"
+                aria-label="Exporter la liste du deck"
+                disabled={!entries.length || !!busy}
+                onClick={() => setDialog("list")}
+              >
+                <FileText size={18} />
+              </button>
               <input
                 ref={importFile}
                 type="file"
@@ -1013,6 +1066,13 @@ function App() {
                 <LayoutGrid size={15} />
                 Planches A4
               </button>
+              <button
+                aria-pressed={view === "stats"}
+                onClick={() => setView("stats")}
+              >
+                <BarChart3 size={15} />
+                Statistiques
+              </button>
             </div>
             {entries.length > 0 && (
               <button
@@ -1040,12 +1100,14 @@ function App() {
             <DeckWelcome busy={busy} hydrated={hydrated} onSearch={startFirstSearch} onExample={example} />
           ) : view === "cards" ? (<>
             {!entries.length && <DeckWelcome compact busy={busy} hydrated={hydrated} onSearch={startFirstSearch} onExample={example} />}
-            <DeckSections dropSection={dropSection} setDropSection={setDropSection} dragging={dragging} busy={busy} dropCard={dropCard} entries={entries} latestPicture={latestPicture} restrictionWarnings={restrictionWarnings} startDrag={startDrag} finishDrag={finishDrag} setEditor={setEditor} banlist={banlist} quantity={quantity} setEntries={setEntries} setRenderRevision={setRenderRevision} searchInput={searchInput} q={q} search={search} /></>
+            <DeckSections dropSection={dropSection} setDropSection={setDropSection} dragging={dragging} busy={busy} dropCard={dropCard} entries={entries} latestPicture={latestPicture} restrictionWarnings={restrictionWarnings} startDrag={startDrag} finishDrag={finishDrag} setEditor={setEditor} banlist={banlist} quantity={quantity} removeEntry={removeEntry} deckView={deckView} setDeckView={setDeckView} setRenderRevision={setRenderRevision} searchInput={searchInput} q={cardSearch.q} search={search} /></>
+          ) : view === "stats" ? (
+            <StatsView entries={entries} />
           ) : !pageCount ? <p className="fine">Toutes les cartes sont désactivées. Réactivez une carte dans l’onglet Cartes pour afficher les planches.</p> : (
             <SheetPreview page={page} pageCount={pageCount} setPage={setPage} settings={settings} previewPlan={previewPlan} latestPicture={latestPicture} />
           )}
         </section>
-        <PrintPanel settings={settings} setSettings={setSettings} busy={busy} setPage={setPage} entries={entries} exportSelections={exportSelections} deckId={deckId} editExportSelection={editExportSelection} readyCount={readyCount} canExport={canExport} print={print} exportZip={exportZip} printUrl={printUrl} setDialog={setDialog} />
+        <PrintPanel onCalibration={downloadCalibration} sheetRange={sheetRange} setSheetRange={setSheetRange} sheetTotal={sheetTotal} sheetRangeError={sheetRangeError} settings={settings} setSettings={setSettings} busy={busy} setPage={setPage} entries={entries} exportSelections={exportSelections} deckId={deckId} editExportSelection={editExportSelection} readyCount={readyCount} canExport={canExport} print={print} exportZip={exportZip} printUrl={printUrl} setDialog={setDialog} />
       </main>
       {busy && (
         <div className="busy-bar" role="status">
@@ -1053,7 +1115,17 @@ function App() {
           {busy}
         </div>
       )}
-      {message && (
+      {undo && undo.deckId === deckId && (
+        <div className="toast undo-toast" role="status">
+          <Trash2 size={16} />
+          <span>{undo.label}</span>
+          <button className="text-button" onClick={restoreUndo}>
+            Annuler
+          </button>
+          <small>Ctrl+Z</small>
+        </div>
+      )}
+      {message && !undo && (
         <div className="toast" role="status">
           <Check size={16} />
           {message}
@@ -1061,6 +1133,7 @@ function App() {
       )}
       {editor && (
         <ArtEditor
+          mark={settings.mark}
           entry={editor}
           onClose={() => setEditor(undefined)}
           onSave={(e) => {
@@ -1069,13 +1142,15 @@ function App() {
           }}
         />
       )}
-      {readingCard&&<CardDetailsDialog card={readingCard} onClose={()=>setReadingCard(null)}/>}
+      {readingCard&&<CardDetailsDialog card={readingCard} onClose={()=>setReadingCard(null)} favorite={favoriteIds.has(readingCard.id)} onToggleFavorite={toggleFavorite} onAdd={(card: CardData) => addCard(card)} busy={busy} />}
       {selectionEditor && <ExportSelectionDialog selectionEditor={selectionEditor} setSelectionEditor={setSelectionEditor} setExportSelections={setExportSelections} />}
-      {dialog === "library" && !selectionEditor && <LibraryDialog selectionEditor={selectionEditor} busy={busy} setDialog={setDialog} showTransfer={showTransfer} newDeck={newDeck} newDeckName={newDeckName} setNewDeckName={setNewDeckName} settings={settings} exportDeckIds={exportDeckIds} setExportDeckIds={setExportDeckIds} libraryDecks={libraryDecks} exportSelectedDecks={exportSelectedDecks} shareDecks={shareDecks} libraryError={libraryError} setLibraryError={setLibraryError} exportSelections={exportSelections} editExportSelection={editExportSelection} switchDeck={switchDeck} deckId={deckId} deckAction={deckAction} setDeckAction={setDeckAction} manageDeck={manageDeck} renameValue={renameValue} setRenameValue={setRenameValue} />}
+      {dialog === "library" && !selectionEditor && <LibraryDialog selectionEditor={selectionEditor} busy={busy} setDialog={setDialog} showTransfer={showTransfer} newDeck={newDeck} newDeckName={newDeckName} setNewDeckName={setNewDeckName} settings={settings} exportDeckIds={exportDeckIds} setExportDeckIds={setExportDeckIds} libraryDecks={libraryDecks} exportSelectedDecks={exportSelectedDecks} shareDecks={shareDecks} libraryError={libraryError} setLibraryError={setLibraryError} exportSelections={exportSelections} editExportSelection={editExportSelection} switchDeck={switchDeck} deckId={deckId} deckAction={deckAction} setDeckAction={setDeckAction} manageDeck={manageDeck} renameValue={renameValue} setRenameValue={setRenameValue} compareSelected={compareSelected} />}
       {dialog === 'transfer' && <TransferDialog busy={busy} setDialog={setDialog} importFile={importFile} transferUrl={transferUrl} setTransferUrl={setTransferUrl} setIncomingRemote={setIncomingRemote} setIncomingDecks={setIncomingDecks} inspectDeckLink={inspectDeckLink} incomingRemote={incomingRemote} missingLanguage={missingLanguage} setMissingLanguage={setMissingLanguage} incomingDecks={incomingDecks} includedSections={includedSections} setIncludedSections={setIncludedSections} transferError={transferError} confirmTransfer={confirmTransfer} />}
       {dialog === "import" && <ImportListDialog busy={busy} setDialog={setDialog} importText={importText} setImportText={setImportText} importErrors={importErrors} importList={importList} />}
-      {dialog === "clear" && <ClearDialog count={count} onClose={() => setDialog(null)} onConfirm={() => { setEntries([]); setDialog(null); }} />}
+      {dialog === "clear" && <ClearDialog count={count} onClose={() => setDialog(null)} onConfirm={() => { changeWithUndo([], `Deck vidé : ${count} carte${count > 1 ? "s" : ""} retirée${count > 1 ? "s" : ""}.`); setDialog(null); }} />}
       {dialog === "help" && <HelpDialog onClose={() => setDialog(null)} />}
+      {dialog === "list" && <ExportListDialog name={name} entries={selectedEntries(entries, exportSelections[deckId])} selectionActive={exportSelections[deckId] != null} onClose={() => setDialog(null)} />}
+      {comparison && <CompareDialog a={comparison[0]} b={comparison[1]} onClose={() => setComparison(null)} />}
       {dialog === "quit" && <QuitDialog busy={busy} onClose={() => setDialog(null)} onQuit={quit} />}
     </div>
   );

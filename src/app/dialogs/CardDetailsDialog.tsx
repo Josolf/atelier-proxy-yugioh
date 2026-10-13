@@ -2,9 +2,11 @@ import React from "react";
 import { cardFields, frameLabel } from "../../domain.mjs";
 import { chooseLanguage } from "../../card-language.mjs";
 import type { CardData } from "../../render";
+import { Plus, Star } from "lucide-react";
 import { Dialog } from "../components";
+import { addable } from "../api";
 
-export function CardDetailsDialog({card,onClose}:{card:CardData;onClose:()=>void}) {
+export function CardDetailsDialog({card,onClose,favorite,onToggleFavorite,onAdd,busy}:{card:CardData;onClose:()=>void;favorite:boolean;onToggleFavorite:(card:CardData)=>void;onAdd:(card:CardData)=>void;busy:string}) {
   let fields:any;
   try{fields=cardFields(card.translationError?chooseLanguage(card,'en'):card);}catch{/* Reading must remain possible even when printing is unavailable. */}
   const c=card as any;
@@ -31,6 +33,10 @@ export function CardDetailsDialog({card,onClose}:{card:CardData;onClose:()=>void
         <small className="result-alias">{card.textSource?`Source : ${card.textSource} · `:''}N° {String(card.id).padStart(8,'0')}</small>
       </div>
     </div>
-    <footer><button className="button secondary" onClick={onClose}>Fermer</button></footer>
+    <footer>
+      <button className="button secondary" onClick={()=>onToggleFavorite(card)} aria-pressed={favorite}><Star size={16} fill={favorite?'currentColor':'none'}/>{favorite?'Retirer des favoris':'Ajouter aux favoris'}</button>
+      <button className="button secondary" onClick={onClose}>Fermer</button>
+      <button className="button primary" disabled={!!busy} onClick={()=>{onAdd(addable(card));onClose();}}><Plus size={16}/>{card.translationError?'Ajouter en anglais':'Ajouter au deck'}</button>
+    </footer>
   </Dialog>;
 }

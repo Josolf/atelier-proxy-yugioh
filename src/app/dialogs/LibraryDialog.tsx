@@ -1,10 +1,10 @@
 import React from "react";
-import { Plus, Download, Layers3, ChevronRight, Trash2, FolderOpen } from "lucide-react";
+import { Plus, Download, Layers3, ChevronRight, Trash2, FolderOpen, GitCompare } from "lucide-react";
 
 import { Dialog } from "../components";
 import { BackupsSection } from "../BackupsSection";
 
-export function LibraryDialog({ selectionEditor, busy, setDialog, showTransfer, newDeck, newDeckName, setNewDeckName, settings, exportDeckIds, setExportDeckIds, libraryDecks, exportSelectedDecks, shareDecks, libraryError, setLibraryError, exportSelections, editExportSelection, switchDeck, deckId, deckAction, setDeckAction, manageDeck, renameValue, setRenameValue }: any) {
+export function LibraryDialog({ compareSelected, selectionEditor, busy, setDialog, showTransfer, newDeck, newDeckName, setNewDeckName, settings, exportDeckIds, setExportDeckIds, libraryDecks, exportSelectedDecks, shareDecks, libraryError, setLibraryError, exportSelections, editExportSelection, switchDeck, deckId, deckAction, setDeckAction, manageDeck, renameValue, setRenameValue }: any) {
   return (
         <Dialog
           title="Mes decks"
@@ -61,6 +61,7 @@ export function LibraryDialog({ selectionEditor, busy, setDialog, showTransfer, 
                 {exportDeckIds.length > 0 && <ol>{exportDeckIds.map(id => <li key={id}>{libraryDecks.find(d => d.id === id)?.name}</li>)}</ol>}
                 <button className="button primary" disabled={!!busy || !exportDeckIds.length} onClick={exportSelectedDecks}><Download size={17} />Exporter la sélection en PDF</button>
                 <button className="button secondary" disabled={!!busy || !exportDeckIds.length} onClick={()=>shareDecks(exportDeckIds)}><Download size={17}/>Partager la sélection (fichier léger)</button>
+                <button className="button secondary" disabled={!!busy || exportDeckIds.length !== 2} title={exportDeckIds.length !== 2 ? "Cochez exactement deux decks" : undefined} onClick={compareSelected}><GitCompare size={17}/>Comparer les 2 decks cochés</button>
                 <p>Le partage conserve cartes, quantités, sections, illustrations choisies, recadrages et réglages. Les images personnelles sont incluses et peuvent augmenter son poids. Aucun PDF ni image standard n’est ajouté.</p>
                 {busy && <p role="status">{busy}</p>}
               </div>

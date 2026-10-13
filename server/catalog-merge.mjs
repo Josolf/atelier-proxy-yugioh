@@ -139,6 +139,29 @@ export function searchCards(cards, query) {
     );
 }
 
+// Search filters from the result panel. "extra" groups Extra Deck monsters;
+// level also matches Xyz ranks and Link ratings, as printed on the card.
+export const FILTER_CATEGORIES=['monster','spell','trap','extra'];
+export function normalizeFilters(raw={}) {
+  const filters={};
+  if(FILTER_CATEGORIES.includes(raw.category))filters.category=raw.category;
+  if(/^[A-Z]{3,6}$/.test(raw.attribute||''))filters.attribute=raw.attribute;
+  const level=Number(raw.level);
+  if(raw.level!==''&&raw.level!=null&&Number.isInteger(level)&&level>=0&&level<=13)filters.level=level;
+  return filters;
+}
+export function matchesFilters(card,filters) {
+  const frame=card.frameType||'';
+  if(filters.category==='spell'&&!frame.startsWith('spell'))return false;
+  if(filters.category==='trap'&&!frame.startsWith('trap'))return false;
+  if(filters.category==='monster'&&/^(spell|trap|skill)/.test(frame))return false;
+  if(filters.category==='extra'&&!/^(fusion|synchro|xyz|link)/.test(frame))return false;
+  if(filters.attribute&&card.attribute!==filters.attribute)return false;
+  if(filters.level!=null&&(card.linkval??card.level)!==filters.level)return false;
+  return true;
+}
+export const hasFilters=filters=>Object.keys(filters).length>0;
+
 // Bounded typo matching, including adjacent letter transpositions.
 function distance(a,b,limit) {
   if(Math.abs(a.length-b.length)>limit)return limit+1;

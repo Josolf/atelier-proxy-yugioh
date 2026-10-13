@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { atomicJson, sourceLoader } from "./catalog-sources.mjs";
-import { mergeCatalog, searchCards, suggestCards, isExactSearch, applyFrench, indexCards } from "./catalog-merge.mjs";
+import { mergeCatalog, searchCards, suggestCards, isExactSearch, applyFrench, indexCards, matchesFilters, hasFilters } from "./catalog-merge.mjs";
 import { officialFrench } from "./official-fr.mjs";
 import {yugipediaFrench} from './yugipedia-fr.mjs';
 import {hasOfficialFrench,textSnapshot} from '../src/card-language.mjs';
@@ -180,11 +180,16 @@ export function createCatalog({
       );
       return { data: found, total: found.length, catalog: status() };
     },
-    async search(query, offset = 0) {
+    async search(query, offset = 0, filters = {}) {
       await get();
-      let matches = searchCards(cards, query),
+      const nameOrder = new Intl.Collator("fr");
+      // Filters alone list the catalog (e.g. every LIGHT level 4 monster).
+      let matches = query.trim()
+          ? searchCards(cards, query)
+          : cards.filter((c) => matchesFilters(c, filters)).sort((a, b) => nameOrder.compare(a.name, b.name)),
         warning = "";
       if (
+        query.trim() &&
         matches.length < 40 &&
         !matches.some(card=>isExactSearch(card,query)) &&
         query.trim().length >= 3 &&
@@ -211,8 +216,9 @@ export function createCatalog({
           warning = e.message;
         }
       }
-      const approximate=matches.length===0;
+      const approximate=matches.length===0&&!!query.trim();
       if(approximate)matches=suggestCards(cards,query);
+      if(hasFilters(filters))matches=matches.filter(c=>matchesFilters(c,filters));
       const data = await resolveMany(matches.slice(offset, offset + 40));
       return { data, total: matches.length, catalog: status(), warning, approximate:approximate&&matches.length>0 };
     },

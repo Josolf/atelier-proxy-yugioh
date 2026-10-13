@@ -14,7 +14,8 @@ export function ImportListDialog({ busy, setDialog, importText, setImportText, i
           <div className="dialog-content">
             <p>
               Une carte par ligne, avec son nom français exact ou son numéro.
-              Indiquez la quantité au début.
+              Indiquez la quantité au début. Les titres « Main Deck », « Extra
+              Deck » et « Side Deck » placent les lignes suivantes dans cette section.
             </p>
             <label className="sr-only" htmlFor="deck-list">
               Liste de cartes

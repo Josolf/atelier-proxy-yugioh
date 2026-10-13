@@ -58,6 +58,16 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
               ni certification PDF/X. Demandez à l’imprimeur ses exigences de
               couleur, de fond perdu et de mise en page.
             </p>
+            <p>
+              Verso décalé ? Avec les dos activés, téléchargez la feuille de
+              calibration, imprimez-la en recto-verso, puis lisez par
+              transparence la position de la croix du recto sur la graduation
+              du verso : ajoutez ces valeurs au « Décalage du verso ».
+            </p>
+            <p>
+              Une feuille ratée ? Indiquez son numéro dans « Planches à
+              imprimer » (par exemple 2 ou 1-3, 5) pour ne réimprimer qu’elle.
+            </p>
             <p className="fine">
               Données : YGOPRODeck. Moteur : lauqerm / YGO Carder. Modèles :
               Grezar, 9558able, SlackerMagician et icycatelf. L’application est

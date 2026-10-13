@@ -200,7 +200,8 @@ const blobCleanup = new FinalizationRegistry<string>((url) =>
 );
 const pending = new Map<string, Promise<Rendered>>();
 let queue: Promise<any> = Promise.resolve();
-export function renderKey(entry: Entry, dpi = 350) {
+// `mark` replaces the automatic PROXY-FR / PROXY-EN edition mark when set.
+export function renderKey(entry: Entry, dpi = 350, mark = "") {
   return JSON.stringify([
     entry.card,
     entry.artId,
@@ -208,15 +209,17 @@ export function renderKey(entry: Entry, dpi = 350) {
     entry.crop,
     entry.artSource || 'auto',
     dpi,
+    mark,
   ]);
 }
-export function renderCard(entry: Entry, dpi = 350): Promise<Rendered> {
-  const key = renderKey(entry, dpi);
+export function renderCard(entry: Entry, dpi = 350, mark = ""): Promise<Rendered> {
+  const key = renderKey(entry, dpi, mark);
   if (cache.has(key)) return Promise.resolve(cache.get(key)!);
   if (pending.has(key)) return pending.get(key)!;
   const job = queue.then(async () => {
     await loadFonts();
-    const card = { ...getEmptyCard(), ...cardFields(entry.card) };
+    const fields = cardFields(entry.card);
+    const card = { ...getEmptyCard(), ...fields, setId: mark || fields.setId };
     const selected = entry.customArt
       ? {image:await loadImage(entry.customArt),source:'Image personnelle',note:'Illustration importée conservée.'}
       : await chooseArtwork(entry,loadImage);

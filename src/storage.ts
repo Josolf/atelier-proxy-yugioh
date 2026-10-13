@@ -98,10 +98,18 @@ export const saveWorkspace = (data: any) =>
       await (await database).put("workspace", data, "deck");
       return data;
     }
-    const value = await request(`/api/decks/${data.deckId}`, {
-      method: "PUT",
-      ...json({ ...data, revision: revisions.get(data.deckId) }),
-    });
+    let value;
+    try {
+      value = await request(`/api/decks/${data.deckId}`, {
+        method: "PUT",
+        ...json({ ...data, revision: revisions.get(data.deckId) }),
+      });
+    } catch (e: any) {
+      if (e.status !== 404) throw e;
+      // The deck file disappeared (deleted or moved): keep the open work as a new deck.
+      value = await request("/api/decks", { method: "POST", ...json({ name: data.name, entries: data.entries, settings: data.settings }) });
+      value.recreated = true;
+    }
     await (
       await database
     ).put("workspace", { ...value, deckId: value.id }, "deck");

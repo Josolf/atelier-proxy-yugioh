@@ -9,8 +9,13 @@ Cherchez **Atelier Proxy** dans le menu Démarrer Windows, ou double-cliquez sur
 **Atelier Proxy.exe**. Le lanceur démarre le serveur local en arrière-plan si
 nécessaire et ouvre l’application dans Chrome/Edge, sans console à garder ouverte.
 Conservez le fichier EXE dans ce dossier : c’est un lanceur, pas un paquet autonome.
-Le serveur reste disponible après fermeture de la fenêtre et s’arrête avec Windows.
-Le lanceur ne crée pas de serveur supplémentaire s’il est déjà démarré.
+Le lanceur ne crée pas de serveur supplémentaire s’il est déjà démarré. Après une mise
+à jour des fichiers de l’application, il remplace automatiquement un serveur qui exécute
+encore l’ancien code : relancer Atelier Proxy suffit, sans redémarrer Windows.
+Si le port 3000 est pris par un autre programme, il utilise le premier port libre
+entre 3001 et 3009 (les decks et préférences ne dépendent pas du port).
+Le bouton **Quitter** (en haut à droite) enregistre le deck puis arrête le serveur.
+Sans fenêtre ouverte, le serveur s’arrête aussi de lui-même après 30 minutes.
 En cas de problème, **Demarrer.cmd** affiche les diagnostics dans une console.
 L’adresse de l’application reste **http://localhost:3000**.
 Node.js 24 est recommandé. Le lanceur reconnaît aussi le Node livré avec Codex sur
@@ -33,6 +38,28 @@ seulement si vous souhaitez les transférer aussi.
 Développement : `npm run dev`.
 
 ## Utilisation
+
+### Confort
+
+- **Annuler** : une carte retirée (corbeille, glisser hors des sections) ou un deck vidé
+  peut être rétabli pendant 10 secondes avec « Annuler » ou Ctrl+Z.
+- **Recherche** : filtres Catégorie (Monstres, Magies, Pièges, Extra Deck), Attribut et
+  Niveau/Rang/Lien, utilisables seuls pour parcourir le catalogue. Les résultats se
+  chargent au fil du défilement. L’étoile ajoute une carte aux **favoris** ; favoris et
+  cartes ajoutées récemment s’affichent quand la recherche est vide
+  (`.local/preferences.json`).
+- **Deck** : tri par type, nom, niveau ou ATK, et option pour masquer les cartes
+  désactivées. Les tailles officielles sont signalées sans bloquer l’export : Main de
+  40 à 60 cartes, Extra et Side de 15 au maximum (exemplaires actifs).
+- **Statistiques** : composition du Main Deck, niveaux, attributs et probabilité
+  d’ouvrir chaque carte (5 cartes en premier, 6 en second).
+- **Exporter la liste** (icône document près du nom) : texte `3x Nom` par section,
+  fichier `.ydk` ou lien `ydke://`. Le texte se réimporte avec « Coller une liste »,
+  sections comprises ; il respecte la sélection d’export active.
+- **Mes decks** : la flèche à côté du bouton ouvre les decks récents. Cochez deux decks
+  pour les **comparer** (cartes communes, propres à chacun, écarts d’exemplaires).
+- **Thème** clair, sombre ou automatique (icône écran/soleil/lune). L’aperçu A4 reste
+  blanc comme le papier.
 
 Les illustrations sont recherchées automatiquement dans YGOPRODeck et parmi
 les fichiers d’illustration seuls de Yugipedia. Une alternative n’est utilisée
@@ -70,6 +97,11 @@ La bibliothèque permet également de
 dupliquer celui qui est ouvert. Les boutons **Renommer** et **Supprimer** sont
 disponibles sur chaque deck. La suppression demande une confirmation ; si vous
 supprimez le dernier deck, un nouveau deck vide est ouvert.
+Une **sauvegarde quotidienne** de toute la bibliothèque est créée dans
+`.local/backups/` (14 jours conservés, 100 decks les plus récents par fichier), au
+format `.atelier.zip` : pour restaurer, importez ce fichier depuis « Importer un fichier
+ou un lien » (les decks sont ajoutés, rien n’est écrasé). « Mes decks » affiche la
+dernière sauvegarde, permet d’en créer une et d’ouvrir le dossier.
 Chaque modification est sauvegardée automatiquement dans `.local/decks/` sur ce
 PC, y compris les illustrations personnelles et le recadrage. Ne supprimez pas ce
 dossier ; copiez-le pour sauvegarder la bibliothèque complète. Attendez la mention
@@ -206,6 +238,16 @@ Source : https://www.db.yugioh-card.com/yugiohdb/forbidden_limited.action?reques
 
 ### Réglages d’impression
 
+- **Planches à imprimer** : « 2 » ou « 1-3, 5 » pour réimprimer seulement ces feuilles
+  (impression directe et ZIP ; chaque planche garde son verso).
+- **Décalage du verso** (avec les dos) : corrige en millimètres une imprimante qui décale
+  la face verso. « Télécharger la feuille de calibration » produit un PDF de 2 pages :
+  imprimez-le en recto-verso, regardez le verso par transparence, lisez où passe la
+  croix du recto sur chaque graduation et ajoutez ces valeurs aux réglages actuels
+  (vers la droite et vers le bas = positif, vu côté verso).
+- **Marquage des cartes** : texte imprimé à la place de PROXY-FR / PROXY-EN (16 caractères
+  maximum). Vide = marquage automatique selon la langue.
+
 L'option **Lignes horizontales pour massicot** ajoute des traits fins sur la largeur
 des feuilles, au milieu des espaces entre rangées, ainsi qu'au-dessus et au-dessous
 des rangées occupées. Elle permet de préparer des bandes pour une découpeuse manuelle.
@@ -297,7 +339,12 @@ s'applique à l'aperçu, aux PDF et à l'impression, y compris aux versos.
   Le nombre de cartes et la date figurent sous la recherche. Les textes officiels consultés
   sont mis en cache pendant sept jours, puis revérifiés lors d’une consultation.
 - Les fichiers `.cache/catalog-v3.json`, `.cache/official-fr-v1.json` et les illustrations
-  sont conservés sur disque. Une panne réseau ou une réponse invalide ne remplace pas le
+  sont conservés sur disque. Les illustrations téléchargées qui ne servent à **aucun deck**
+  et n’ont pas été affichées depuis 90 jours sont supprimées automatiquement ; elles
+  seront retéléchargées si besoin. Les images utilisées par un deck et les images
+  personnelles (stockées dans les decks) ne sont jamais supprimées.
+- Un deck créé avant la sortie d’une carte peut contenir son numéro provisoire
+  (ex. 101402092) : il est reconnu à l’import, comme les numéros d’illustration alternative. Une panne réseau ou une réponse invalide ne remplace pas le
   dernier catalogue sain ; une nouvelle tentative automatique a lieu après cinq minutes.
   Internet reste nécessaire pour une illustration ou traduction jamais téléchargée.
   Les images téléchargées sont réutilisées, avec une file limitée à quatre requêtes/s maximum.
@@ -332,8 +379,13 @@ s'applique à l'aperçu, aux PDF et à l'impression, y compris aux versos.
 ## Vérifications
 
 ```sh
-npm test
+npm run check
 ```
+
+`npm run check` enchaîne la vérification des types (`npm run typecheck`), l’analyse du code
+(`npm run lint`), les tests (`npm test`) et la compilation (`npm run build`).
+Les couleurs du thème sombre sont générées par `node scripts/build-theme.mjs` à partir
+de `src/style.css` : relancez-le après avoir modifié des couleurs.
 
 Pour les tests navigateur, démarrer une instance **isolée** dans un autre terminal
 PowerShell (aucun deck personnel modifié et aucune imprimante appelée) :
@@ -342,6 +394,7 @@ PowerShell (aucun deck personnel modifié et aucune imprimante appelée) :
 $env:PORT='3001'
 $env:ATELIER_DATA_DIR=Join-Path (Get-Location) 'tmp/qa/library-v2-test'
 $env:ATELIER_NO_BROWSER='1'
+$env:ATELIER_NO_IDLE_EXIT='1'
 node server/index.mjs --production
 ```
 
@@ -368,16 +421,19 @@ contrôle leur géométrie avec `pdfplumber`. Aucune impression physique n’a �
 Le lanceur Windows est reproductible avec `desktop/build.ps1` (.NET Framework).
 Son contrôle de démarrage utilise `127.0.0.1` : il ne dépend pas du délai de
 résolution IPv6 de `localhost`. L’adresse affichée dans le navigateur reste
-inchangée. `desktop/test-launcher.ps1` teste le démarrage réel de l’EXE sur le
-port isolé 3013, puis un second lancement sans doublon, et arrête son serveur
-temporaire. `Atelier Proxy.exe --diagnose` vérifie le serveur habituel sans ouvrir
+inchangée. `desktop/test-launcher.ps1` teste le démarrage réel de l’EXE sur les
+ports isolés 3013 à 3015 : second lancement sans doublon, remplacement d’un serveur
+obsolète et passage au port suivant s’il est occupé, puis arrête ses serveurs temporaires. `Atelier Proxy.exe --diagnose` vérifie le serveur habituel sans ouvrir
 de navigateur et écrit le résultat dans `.cache/launcher-diagnostic.log`.
 `desktop/install-shortcut.ps1` installe uniquement le raccourci de l’utilisateur
 courant, sans droits administrateur ni démarrage automatique à l’ouverture de session.
 
 Organisation : `server/` fournit le catalogue et le cache ; `src/domain.mjs`
 normalise les cartes ; `src/render.tsx` compose chaque carte ; `src/pdf.mjs`
-et `src/print.mjs` créent les sorties à taille réelle ; `src/main.tsx` est l’interface.
+et `src/print.mjs` créent les sorties à taille réelle ; `src/main.tsx` assemble l’interface,
+dont les panneaux, dialogues et hooks sont dans `src/app/`. `server/lifecycle.mjs` gère
+l’empreinte du code et l’arrêt automatique, `server/maintenance.mjs` les sauvegardes et le
+nettoyage du cache.
 
 Application locale indépendante de Konami, pour tests personnels. Les cartes,
 illustrations, marques et ressources graphiques appartiennent à leurs ayants droit.

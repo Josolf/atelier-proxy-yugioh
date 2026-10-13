@@ -1,5 +1,6 @@
 import { cardFields, expandDeck, normalizePrintSettings } from "../domain.mjs";
 import { SECTIONS } from "../deck-transfer.mjs";
+import { chooseLanguage } from "../card-language.mjs";
 import type { CardData, Entry } from "../render";
 import type { CatalogStatus, Settings } from "./types";
 
@@ -99,3 +100,6 @@ export function validateWorkspace(value: any) {
     settings: normalizePrintSettings(s) as Settings,
   };
 }
+
+// Cards without French text are added in their original English, explicitly.
+export const addable = (card: CardData) => (card.translationError ? chooseLanguage(card, "en") : card);

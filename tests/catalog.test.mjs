@@ -359,3 +359,31 @@ test("Index : identifiant principal prioritaire, puis illustrations alternatives
   assert.deepEqual(searchCards([a], "16178681").map((c) => c.id), [16178683]);
   assert.deepEqual(searchCards([a], "100000001").map((c) => c.id), [16178683]);
 });
+
+test("Filtres de recherche : catégorie, attribut et niveau/rang/lien ; filtres seuls listent le catalogue", async () => {
+  const { normalizeFilters, matchesFilters } = await import("../server/catalog-merge.mjs");
+  const monster = { frameType: "effect", attribute: "LIGHT", level: 4 };
+  const xyz = { frameType: "xyz", attribute: "DARK", level: 4 };
+  const link = { frameType: "link", attribute: "DARK", linkval: 2 };
+  const spell = { frameType: "spell" };
+  assert.deepEqual(normalizeFilters({ category: "bad", attribute: "<x>", level: "99" }), {});
+  const f = normalizeFilters({ category: "extra", attribute: "DARK", level: "2" });
+  assert.deepEqual([monster, xyz, link, spell].map((c) => matchesFilters(c, f)), [false, false, true, false]);
+  assert.deepEqual([monster, xyz, link, spell].map((c) => matchesFilters(c, normalizeFilters({ category: "monster", level: "4" }))), [true, true, false, false]);
+  assert.equal(matchesFilters(spell, normalizeFilters({ category: "spell" })), true);
+});
+
+test("Préférences : favoris et récents dédoublonnés, bornés et persistants", async () => {
+  const { preferencesStore } = await import("../server/preferences.mjs");
+  const { mkdtemp } = await import("node:fs/promises");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const file = path.join(await mkdtemp(path.join(os.tmpdir(), "atelier-prefs-")), "preferences.json");
+  const store = preferencesStore(file);
+  assert.deepEqual(await store.read(), { favorites: [], recent: [] });
+  await store.update({ favorites: [1, 1, 2, "x", -3] });
+  await store.update({ recent: Array.from({ length: 40 }, (_, i) => i + 1) });
+  const value = await preferencesStore(file).read();
+  assert.deepEqual(value.favorites, [1, 2]);
+  assert.equal(value.recent.length, 24);
+});

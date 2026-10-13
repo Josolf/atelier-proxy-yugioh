@@ -13,6 +13,8 @@ import { resolveDeck } from './deck-resolve.mjs';
 import { refreshDeckTexts } from './deck-refresh.mjs';
 import { createBanlist } from './banlist.mjs';
 import { codeFingerprint, idleShutdown } from './lifecycle.mjs';
+import { normalizeFilters, hasFilters } from './catalog-merge.mjs';
+import { preferencesStore } from './preferences.mjs';
 import { deckBackups, cacheCleanup, markUsed } from './maintenance.mjs';
 import { spawn } from 'node:child_process';
 
@@ -69,6 +71,9 @@ app.post("/api/backups/open", async (_req, res) => {
   spawn("explorer.exe", [backups.directory], { detached: true, stdio: "ignore" }).unref();
   res.json({ opened: true });
 });
+const preferences = preferencesStore(path.join(path.dirname(dataDir), "preferences.json"));
+app.get("/api/preferences", async (_req, res) => res.set("Cache-Control", "no-store").json(await preferences.read()));
+app.put("/api/preferences", async (req, res) => res.json(await preferences.update(req.body)));
 app.post("/api/shutdown", (_req, res) => {
   res.json({ stopping: true });
   // Let the response and any queued deck write finish before exiting.
@@ -95,7 +100,7 @@ app.delete("/api/decks/:id", async (req, res) =>
 );
 const printJobs = new Map();
 app.post("/api/print-jobs", async (req, res) => {
-  const { entries, images, settings } = req.body;
+  const { entries, images, settings, sheets } = req.body;
   if (
     !Array.isArray(images) ||
     images.length > 180 ||
@@ -106,7 +111,9 @@ app.post("/api/print-jobs", async (req, res) => {
   const map = new Map(images.map((i) => [i.key, { url: i.url }]));
   // One local asset, not a multi-megabyte data URI repeated for every back.
   map.set(CARD_BACK_KEY, { url: CARD_BACK_URL });
-  const html = createPrintDocument(entries, map, settings, true);
+  if (sheets != null && (!Array.isArray(sheets) || sheets.length > 40 || !sheets.every((n) => Number.isInteger(n) && n >= 0 && n < 40)))
+    throw new Error("Sélection de planches invalide.");
+  const html = createPrintDocument(entries, map, settings, true, sheets);
   const id = crypto.randomUUID();
   const cutoff = Date.now() - 3600000;
   for (const [key, job] of printJobs)
@@ -176,10 +183,11 @@ app.get("/api/cards", async (req, res) => {
   const query = String(req.query.q || "")
     .trim()
     .slice(0, 150);
-  if (!query || (query.length < 2 && !/^\d$/.test(query)))
+  const filters = normalizeFilters(req.query);
+  if ((!query && !hasFilters(filters)) || (query && query.length < 2 && !/^\d$/.test(query)))
     return res.json({ data: [], total: 0, catalog: catalog.status() });
   const offset = Math.max(0, Math.trunc(Number(req.query.offset) || 0));
-  res.json(await catalog.search(query, offset));
+  res.json(await catalog.search(query, offset, filters));
 });
 app.get('/api/text-sources/:id',async(req,res)=>{
   const id=Number(req.params.id);

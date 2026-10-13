@@ -90,3 +90,13 @@ test("Sections : tri, masquage des désactivées et limites conseillées", () =>
   assert.match(sectionLimitWarning([entry(card(9, "E"), 16, "extra")], "extra").label, /16 \/ 15 maximum/);
   assert.equal(sectionLimitWarning([], "main"), null);
 });
+
+test("Calibration : cible du verso au même point physique, correction actuelle appliquée", async () => {
+  const { backTarget, createCalibrationPdf } = await import("../src/calibration.mjs");
+  const { PDFDocument } = await import("pdf-lib");
+  assert.deepEqual(backTarget([35, 45], { duplex: true }), [175, 45]);
+  assert.deepEqual(backTarget([35, 45], { duplex: true, flip: "short" }), [35, 252]);
+  assert.deepEqual(backTarget([35, 45], { duplex: true, backOffsetX: 1, backOffsetY: -0.5 }), [176, 44.5]);
+  const pdf = await PDFDocument.load(await createCalibrationPdf({ backOffsetX: 1 }));
+  assert.equal(pdf.getPageCount(), 2);
+});

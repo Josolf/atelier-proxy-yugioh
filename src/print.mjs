@@ -15,10 +15,13 @@ export function createPrintDocument(
   images,
   settings,
   standalone = false,
+  sheets = null,
 ) {
   settings = normalizePrintSettings(settings);
-  const plans = printPages(entries, settings);
-  const pageCount = plans.length;
+  // `sheets`: physical sheets to print (0-based); null prints them all.
+  const allPlans = printPages(entries, settings);
+  const totalSheets = allPlans.reduce((n, plan) => Math.max(n, plan.sheet + 1), 0);
+  const plans = allPlans.filter((plan) => !sheets || sheets.includes(plan.sheet));
   const pages = plans
     .map((plan, p) => {
       const cards = plan.items;
@@ -91,7 +94,7 @@ export function createPrintDocument(
             )
             .join("")}</svg>`
         : "";
-      return `<section class="sheet">${bleed}<svg class="card-layer" viewBox="0 0 210 297" xmlns="http://www.w3.org/2000/svg">${content}</svg>${marks}${strips}${hints}<footer>Atelier Proxy · 59 × 86 mm · ${p + 1}/${pageCount}${settings.duplex ? (plan.side === "back" ? " · Verso" : " · Recto") : ""}</footer><div class="ruler">50 mm</div></section>`;
+      return `<section class="sheet">${bleed}<svg class="card-layer" viewBox="0 0 210 297" xmlns="http://www.w3.org/2000/svg">${content}</svg>${marks}${strips}${hints}<footer>Atelier Proxy · 59 × 86 mm · ${plan.sheet + 1}/${totalSheets}${settings.duplex ? (plan.side === "back" ? " · Verso" : " · Recto") : ""}</footer><div class="ruler">50 mm</div></section>`;
     })
     .join("");
   return `<!doctype html><html lang="fr"><head><title>Atelier Proxy</title><style>

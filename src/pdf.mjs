@@ -33,8 +33,11 @@ export async function createPdf(entries, images, options = {}, onlyPage, shared)
     (!Number.isInteger(onlyPage) || onlyPage < 0 || onlyPage >= total)
   )
     throw new Error("Numéro de planche invalide.");
-  const selectedCopies =
-    onlyPage == null ? copies : copies.slice(onlyPage * 9, onlyPage * 9 + 9);
+  // options.sheets: physical sheets to keep (0-based), e.g. to reprint one sheet.
+  const wanted = options.sheets ? new Set(options.sheets) : null;
+  const keep = (sheet) => (onlyPage == null || sheet === onlyPage) && (!wanted || wanted.has(sheet));
+  const selectedCopies = copies.filter((_, i) => keep(Math.floor(i / 9)));
+  if (!selectedCopies.length) throw new Error("Aucune planche sélectionnée.");
   const doc = shared?.doc || await PDFDocument.create();
   doc.setTitle(options.name || "Mon deck - Proxies");
   doc.setCreator("Atelier Proxy");
@@ -62,7 +65,7 @@ export async function createPdf(entries, images, options = {}, onlyPage, shared)
   const pages = printPages(entries, settings);
   // onlyPage identifies a physical sheet: always keep its recto/verso together.
   for (const plan of pages) {
-    if (onlyPage != null && plan.sheet !== onlyPage) continue;
+    if (!keep(plan.sheet)) continue;
     const page = doc.addPage([mm(210), mm(297)]);
     for (const { entry, rect: r } of plan.items) {
       const embedded = embeds.get(

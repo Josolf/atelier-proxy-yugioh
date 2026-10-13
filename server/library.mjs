@@ -74,7 +74,8 @@ export function deckLibrary(directory) {
     try {
       return JSON.parse(await readFile(file(id), "utf8"));
     } catch (e) {
-      if (e.code === "ENOENT") e.status = 404;
+      if (e.code === "ENOENT")
+        throw Object.assign(new Error("Ce deck n’existe plus sur ce PC (supprimé ou déplacé). Ouvrez « Mes decks » pour en choisir un autre."), { status: 404 });
       throw e;
     }
   };

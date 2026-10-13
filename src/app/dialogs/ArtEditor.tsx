@@ -9,10 +9,12 @@ import { Dialog, OptionHelp } from "../components";
 
 export function ArtEditor({
   entry,
+  mark,
   onSave,
   onClose,
 }: {
   entry: Entry;
+  mark: string;
   onSave: (e: Entry) => void;
   onClose: () => void;
 }) {
@@ -61,7 +63,7 @@ export function ArtEditor({
     setError("");
     const timer = setTimeout(
       () =>
-        renderCard(draft).then(
+        renderCard(draft, 350, mark).then(
           (r) => {
             if (active) {
               setPreview(r);

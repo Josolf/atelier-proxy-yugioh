@@ -10,6 +10,9 @@ export type Settings = {
   trimHints: boolean;
   duplex: boolean;
   flip: "long" | "short";
+  backOffsetX: number;
+  backOffsetY: number;
+  mark: string;
 };
 export type Picture = { signature: string; result?: Rendered; error?: string };
 export type CatalogStatus = {

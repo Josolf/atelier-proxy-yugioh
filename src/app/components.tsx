@@ -14,6 +14,7 @@ export function Dialog({
   wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = React.useId();
   useEffect(() => {
     ref.current?.showModal();
   }, []);
@@ -21,13 +22,14 @@ export function Dialog({
     <dialog
       className={wide ? "dialog wide" : "dialog"}
       ref={ref}
+      aria-labelledby={titleId}
       onCancel={onClose}
       onClick={(e) => {
         if (e.target === ref.current) onClose();
       }}
     >
       <header>
-        <h2>{title}</h2>
+        <h2 id={titleId}>{title}</h2>
         <button className="icon-button" aria-label="Fermer" onClick={onClose}>
           <X size={20} />
         </button>
@@ -41,23 +43,26 @@ export function Quantity({
   onChange,
   name,
   disabled = false,
+  toAdd = false,
 }: {
   value: number;
   onChange: (n: number) => void;
   name: string;
   disabled?: boolean;
+  // Search results choose how many copies to add, distinct from deck quantities.
+  toAdd?: boolean;
 }) {
   return (
     <div className="quantity">
       <button
         disabled={disabled || value <= 1}
         onClick={() => onChange(value - 1)}
-        aria-label={`Retirer un exemplaire de ${name}`}
+        aria-label={toAdd ? `Réduire la quantité à ajouter de ${name}` : `Retirer un exemplaire de ${name}`}
       >
         <Minus size={13} />
       </button>
       <input
-        aria-label={`Quantité de ${name}`}
+        aria-label={toAdd ? `Quantité à ajouter de ${name}` : `Quantité de ${name}`}
         type="number"
         min={1}
         max={99}
@@ -71,7 +76,7 @@ export function Quantity({
       <button
         disabled={disabled || value >= 99}
         onClick={() => onChange(value + 1)}
-        aria-label={`Ajouter un exemplaire de ${name}`}
+        aria-label={toAdd ? `Augmenter la quantité à ajouter de ${name}` : `Ajouter un exemplaire de ${name}`}
       >
         <Plus size={13} />
       </button>

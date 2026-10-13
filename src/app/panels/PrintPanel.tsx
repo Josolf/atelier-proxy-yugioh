@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Printer, Download, SlidersHorizontal } from "lucide-react";
 import { normalizePrintSettings } from "../../domain.mjs";
 
@@ -8,7 +8,10 @@ import { OptionHelp } from "../components";
 
 import type { Settings } from "../types";
 
-export function PrintPanel({ settings, setSettings, busy, setPage, entries, exportSelections, deckId, editExportSelection, readyCount, canExport, print, exportZip, printUrl, setDialog }: any) {
+export function PrintPanel({ onCalibration, sheetRange, setSheetRange, sheetTotal, sheetRangeError, settings, setSettings, busy, setPage, entries, exportSelections, deckId, editExportSelection, readyCount, canExport, print, exportZip, printUrl, setDialog }: any) {
+  // The marking is applied on blur: every keystroke would recompose all cards.
+  const [markDraft, setMarkDraft] = useState(settings.mark);
+  useEffect(() => setMarkDraft(settings.mark), [settings.mark]);
   return (
         <aside className="print-panel">
           <div className="panel-heading">
@@ -137,8 +140,31 @@ export function PrintPanel({ settings, setSettings, busy, setPage, entries, expo
                   <option value="long">Bords longs · conseillé</option>
                   <option value="short">Bords courts</option>
                 </select>
-                
               </label>
+            )}
+            {settings.duplex && (
+              <div className="back-offset" role="group" aria-label="Décalage du verso">
+                <span>Décalage du verso <OptionHelp name="Décalage du verso">Corrige une imprimante qui décale la face verso. Imprimez la feuille de calibration en recto-verso, regardez le verso par transparence et lisez la position de la croix du recto sur la graduation : ajoutez ces valeurs aux réglages actuels. Vers la droite et vers le bas = positif, vu côté verso.</OptionHelp></span>
+                {(["backOffsetX", "backOffsetY"] as const).map((key) => (
+                  <label key={key}>
+                    <small>{key === "backOffsetX" ? "Horizontal" : "Vertical"}</small>
+                    <input
+                      type="number"
+                      aria-label={key === "backOffsetX" ? "Décalage horizontal du verso (mm)" : "Décalage vertical du verso (mm)"}
+                      min={-5}
+                      max={5}
+                      step={0.1}
+                      value={settings[key]}
+                      disabled={!!busy}
+                      onChange={(e) => setSettings(normalizePrintSettings({ ...settings, [key]: Number(e.target.value) }))}
+                    />
+                    <small>mm</small>
+                  </label>
+                ))}
+                <button className="text-button" disabled={!!busy} onClick={onCalibration}>
+                  Télécharger la feuille de calibration
+                </button>
+              </div>
             )}
             <label className="checkbox">
               <input
@@ -164,7 +190,21 @@ export function PrintPanel({ settings, setSettings, busy, setPage, entries, expo
               />
               <span>Lignes horizontales pour massicot <OptionHelp name="Lignes horizontales pour massicot">Coupez sur les traits pour obtenir des bandes de {86 + settings.gap} mm de haut, puis utilisez votre découpeuse à cartes. Les traits préservent le fond perdu. Vérifiez que cette hauteur convient à l’entrée de votre découpeuse.</OptionHelp></span>
             </label>
-            
+            <label>
+              <span>Marquage des cartes <OptionHelp name="Marquage des cartes">Texte imprimé à l’emplacement du code d’édition, sous l’illustration. Laissez vide pour PROXY-FR ou PROXY-EN selon la langue de chaque carte. 16 caractères maximum.</OptionHelp></span>
+              <input
+                aria-label="Marquage des cartes"
+                maxLength={16}
+                placeholder="Automatique · PROXY-FR / PROXY-EN"
+                value={markDraft}
+                disabled={!!busy}
+                onChange={(e) => setMarkDraft(e.target.value)}
+                onBlur={() => setSettings(normalizePrintSettings({ ...settings, mark: markDraft }))}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
+                }}
+              />
+            </label>
           </div>
           <button className="button secondary export-button" disabled={!!busy||!entries.length} onClick={()=>editExportSelection()}>Choisir les cartes à exporter</button>
           <p className="export-caption" role="status">{printableEntries(selectedEntries(entries,exportSelections[deckId])).reduce((n,e)=>n+e.quantity,0)} exemplaires imprimables · {selectedEntries(entries,exportSelections[deckId]).reduce((n,e)=>n+e.quantity,0)} inclus dans les données partagées. Les cartes désactivées sont exclues des PDF.</p>
@@ -186,9 +226,22 @@ export function PrintPanel({ settings, setSettings, busy, setPage, entries, expo
               <span>Ajoutez des cartes pour commencer.</span>
             )}
           </div>
+          {sheetTotal > 1 && (
+            <label className="sheet-range">
+              <span>Planches à imprimer <OptionHelp name="Planches à imprimer">Pour réimprimer une feuille ratée : par exemple « 2 » ou « 1-3, 5 ». Laissez vide pour tout imprimer. S’applique à l’impression et au ZIP ; en recto-verso, chaque planche garde son verso.</OptionHelp></span>
+              <input
+                aria-label="Planches à imprimer"
+                placeholder={`Toutes (1 à ${sheetTotal})`}
+                value={sheetRange}
+                disabled={!!busy}
+                onChange={(e) => setSheetRange(e.target.value)}
+              />
+              {sheetRangeError && <small role="alert" className="error">{sheetRangeError}</small>}
+            </label>
+          )}
           <button
             className="button primary export-button"
-            disabled={!canExport}
+            disabled={!canExport || !!sheetRangeError}
             onClick={print}
           >
             <Printer size={17} />
@@ -196,7 +249,7 @@ export function PrintPanel({ settings, setSettings, busy, setPage, entries, expo
           </button>
           <button
             className="button secondary export-button"
-            disabled={!!busy||!selectedEntries(entries,exportSelections[deckId]).length}
+            disabled={!!busy||!selectedEntries(entries,exportSelections[deckId]).length||!!sheetRangeError}
             onClick={exportZip}
           >
             <Download size={17} />
