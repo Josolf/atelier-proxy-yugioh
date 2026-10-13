@@ -1,18 +1,10 @@
 import React from "react";
 import { Plus } from "lucide-react";
 
-
-
-
-
-
 import { Dialog } from "../components";
 
-
-
-export function ImportListDialog({ dialog, busy, setDialog, importText, setImportText, importErrors, importList }: any) {
-  return (<>
-      {dialog === "import" && (
+export function ImportListDialog({ busy, setDialog, importText, setImportText, importErrors, importList }: any) {
+  return (
         <Dialog
           title="Coller une liste de cartes"
           onClose={() => {
@@ -65,6 +57,5 @@ export function ImportListDialog({ dialog, busy, setDialog, importText, setImpor
             </button>
           </footer>
         </Dialog>
-      )}
-  </>);
+  );
 }

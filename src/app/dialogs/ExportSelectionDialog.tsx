@@ -1,6 +1,5 @@
 import React from "react";
 
-
 import { sectionOf, SECTIONS } from "../../deck-transfer.mjs";
 
 import { sectionTitle } from "../../deck-sections.mjs";
@@ -8,11 +7,9 @@ import { selectedEntries } from "../../export-selection.mjs";
 import type { Entry } from "../../render";
 import { Dialog } from "../components";
 
-
-
 export function ExportSelectionDialog({ selectionEditor, setSelectionEditor, setExportSelections }: any) {
-  return (<>
-      {selectionEditor && <Dialog title={`Cartes à exporter · ${selectionEditor.name}`} wide onClose={()=>setSelectionEditor(null)}>
+  return (
+      <Dialog title={`Cartes à exporter · ${selectionEditor.name}`} wide onClose={()=>setSelectionEditor(null)}>
         <div className="dialog-content export-selection">
           <p>Choisissez les cartes et le nombre d’exemplaires à réimprimer ou partager. Le deck complet est conservé. Cette sélection reste active pendant la session, pour toutes les méthodes d’export.</p>
           <div className="selection-actions"><button className="button secondary" onClick={()=>setSelectionEditor((d:any)=>({...d,quantities:Object.fromEntries(d.entries.map((e:Entry)=>[e.key,e.quantity]))}))}>Tout sélectionner</button><button className="button secondary" onClick={()=>setSelectionEditor((d:any)=>({...d,quantities:{}}))}>Tout désélectionner</button></div>
@@ -22,6 +19,6 @@ export function ExportSelectionDialog({ selectionEditor, setSelectionEditor, set
           </div>)}</section>)}
           <p role="status">{selectedEntries(selectionEditor.entries,selectionEditor.quantities).reduce((n,e)=>n+e.quantity,0)} exemplaire(s) à exporter.</p>
         </div><footer><button className="button secondary" onClick={()=>{setExportSelections(s=>({...s,[selectionEditor.id]:null}));setSelectionEditor(null);}}>Revenir au deck entier</button><button className="button secondary" onClick={()=>setSelectionEditor(null)}>Annuler</button><button className="button primary" onClick={()=>{setExportSelections(s=>({...s,[selectionEditor.id]:selectionEditor.quantities}));setSelectionEditor(null);}}>Appliquer la sélection</button></footer>
-      </Dialog>}
-  </>);
+      </Dialog>
+  );
 }

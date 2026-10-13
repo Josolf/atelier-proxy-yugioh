@@ -1,18 +1,11 @@
 import React from "react";
 import { Plus, Download, Layers3, ChevronRight, Trash2, FolderOpen } from "lucide-react";
 
-
-
-
-
-
 import { Dialog } from "../components";
+import { BackupsSection } from "../BackupsSection";
 
-
-
-export function LibraryDialog({ dialog, selectionEditor, busy, setDialog, showTransfer, newDeck, newDeckName, setNewDeckName, settings, exportDeckIds, setExportDeckIds, libraryDecks, exportSelectedDecks, shareDecks, libraryError, setLibraryError, exportSelections, editExportSelection, switchDeck, deckId, deckAction, setDeckAction, manageDeck, renameValue, setRenameValue }: any) {
-  return (<>
-      {dialog === "library" && !selectionEditor && (
+export function LibraryDialog({ selectionEditor, busy, setDialog, showTransfer, newDeck, newDeckName, setNewDeckName, settings, exportDeckIds, setExportDeckIds, libraryDecks, exportSelectedDecks, shareDecks, libraryError, setLibraryError, exportSelections, editExportSelection, switchDeck, deckId, deckAction, setDeckAction, manageDeck, renameValue, setRenameValue }: any) {
+  return (
         <Dialog
           title="Mes decks"
           onClose={() => {
@@ -181,6 +174,7 @@ export function LibraryDialog({ dialog, selectionEditor, busy, setDialog, showTr
                 </div>
               ))}
             </div>
+            <BackupsSection busy={busy} />
           </div>
           <footer>
             <button
@@ -192,6 +186,5 @@ export function LibraryDialog({ dialog, selectionEditor, busy, setDialog, showTr
             </button>
           </footer>
         </Dialog>
-      )}
-  </>);
+  );
 }

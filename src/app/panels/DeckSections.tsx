@@ -8,9 +8,6 @@ import { sectionTitle, entriesForSection, sectionCountLabel } from "../../deck-s
 import type { Entry } from "../../render";
 import { BanBadge, OptionHelp, Quantity } from "../components";
 
-
-
-
 export function DeckSections({ dropSection, setDropSection, dragging, busy, dropCard, entries, latestPicture, restrictionWarnings, startDrag, finishDrag, setEditor, banlist, quantity, setEntries, setRenderRevision, searchInput, q, search }: any) {
   return (
             <div className="deck-sections">

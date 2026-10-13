@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { readFile, mkdir, writeFile, rename } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { markUsed } from './maintenance.mjs';
 
 const DAY = 86400000;
 export function validArtworkUrl(value) {
@@ -93,7 +94,7 @@ export function artworkSources({ directory, fetcher = fetch, now = Date.now }) {
     const candidate = result.candidates.find(c=>c.id===id);
     if (!candidate || !validArtworkUrl(candidate.url)) throw new Error('Illustration alternative inconnue.');
     const file = path.join(directory,id+'.image');
-    try { return await readFile(file); } catch {}
+    try { const bytes = await readFile(file); markUsed(file); return bytes; } catch {}
     const bytes = await limited(candidate.url);
     if (!(bytes[0]===0xff && bytes[1]===0xd8) && bytes.subarray(0,8).toString('hex')!=='89504e470d0a1a0a') throw new Error('Image alternative invalide.');
     await save(file,bytes); return bytes;

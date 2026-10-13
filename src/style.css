@@ -11,6 +11,9 @@
   --muted: #6e7e8e;
   --paper: #fff;
   --base: #f7f9fb;
+  --danger: #ae273b;
+  --danger-soft: #fff4f4;
+  --danger-line: #efcfd2;
 }
 * {
   box-sizing: border-box;
@@ -1822,3 +1825,67 @@ button:hover:not(:disabled) {
 .multi-export p { margin: 8px 0 12px; font-size: 13px; line-height: 1.5; }
 .multi-deck-select { display: flex; align-items: center; gap: 8px; padding: 10px 14px; font-size: 13px; }
 .multi-deck-select input { width: auto; }
+
+/* Application lifecycle: server stopped / application closed. */
+.server-down {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 10px 20px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-bottom: 1px solid var(--danger-line);
+  font-weight: 600;
+}
+.app-closed {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  padding: 24px;
+  text-align: center;
+  background: var(--base);
+  color: var(--ink);
+}
+.app-closed h1 {
+  margin: 8px 0 0;
+  font-size: 26px;
+  font-weight: 600;
+}
+.app-closed p {
+  max-width: 420px;
+  color: var(--muted);
+}
+/* Automatic backups, at the end of "Mes decks". */
+.backups {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--base);
+}
+.backups strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.backups p {
+  margin: 6px 0 0;
+}
+.backups-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}

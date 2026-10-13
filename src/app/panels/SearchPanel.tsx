@@ -4,12 +4,9 @@ import { frameLabel } from "../../domain.mjs";
 
 import { chooseLanguage } from "../../card-language.mjs";
 
-
-
 import { BanBadge, Quantity } from "../components";
 
 import { searchable } from "../api";
-
 
 export function SearchPanel({ q, search, setCompletions, setCompletionOpen, setCompletionIndex, completions, completionIndex, completeName, showCompletions, completionApproximate, searchInput, catalogInfo, catalogRefreshing, refreshCatalog, busy, setDialog, setImportErrors, searchWarning, searchBusy, searchError, setSearchRevision, results, approximateSearch, totalResults, startDrag, finishDrag, setReadingCard, banlist, searchQuantities, setSearchQuantities, addCard, offset, setOffset }: any) {
   return (

@@ -2,12 +2,9 @@ import React from "react";
 import { Printer, Download, SlidersHorizontal } from "lucide-react";
 import { normalizePrintSettings } from "../../domain.mjs";
 
-
-
 import { selectedEntries, printableEntries } from "../../export-selection.mjs";
 
 import { OptionHelp } from "../components";
-
 
 import type { Settings } from "../types";
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { X, Download, Layers3, LayoutGrid, Check, LoaderCircle, Trash2, FolderOpen, CircleHelp, RotateCcw } from "lucide-react";
+import { X, Download, Layers3, LayoutGrid, Check, LoaderCircle, Trash2, FolderOpen, CircleHelp, RotateCcw, Power } from "lucide-react";
 import JSZip from "jszip";
 import { normalize, parseDeckText, printPages, CARD_BACK_KEY, expandDeck, MAX_DECK_SIZE, cardFields } from "./domain.mjs";
 import { renderCard, renderKey, loadCardBack, type Entry, type CardData, type Rendered } from "./render";
@@ -13,12 +13,12 @@ import { deckRestrictions } from './deck-restrictions.mjs';
 import { selectedEntries, printableEntries } from './export-selection.mjs';
 import { loadWorkspace, saveWorkspace, listDecks, createDeck, loadDeck, renameDeck, deleteDeck, importDecks } from "./storage";
 import type { Settings, Picture, CatalogStatus } from "./app/types";
-import { api, defaults, download, fileName, searchable, validateWorkspace } from "./app/api";
-
+import { api, post, defaults, download, fileName, searchable, validateWorkspace } from "./app/api";
 
 import { ArtEditor } from "./app/dialogs/ArtEditor";
 import { CardDetailsDialog } from "./app/dialogs/CardDetailsDialog";
 import { HelpDialog } from "./app/dialogs/HelpDialog";
+import { QuitDialog } from "./app/dialogs/QuitDialog";
 import { ClearDialog } from "./app/dialogs/ClearDialog";
 import { ExportSelectionDialog } from "./app/dialogs/ExportSelectionDialog";
 import { LibraryDialog } from "./app/dialogs/LibraryDialog";
@@ -83,6 +83,9 @@ function App() {
     [offset, setOffset] = useState(0),
     [searchRevision, setSearchRevision] = useState(0);
   const [catalogInfo, setCatalogInfo] = useState<CatalogStatus>();
+  const [serverDown, setServerDown] = useState(false);
+  const [closed, setClosed] = useState(false);
+  const checkServer = useRef<() => void>(() => {});
   const [catalogRefreshing, setCatalogRefreshing] = useState(false);
   const [readingCard,setReadingCard]=useState<CardData|null>(null);
   const [completions,setCompletions]=useState<{id:number;name:string;name_en?:string}[]>([]);
@@ -173,7 +176,7 @@ function App() {
     [error, setError] = useState(""),
     [editor, setEditor] = useState<Entry>(),
     [dialog, setDialog] = useState<
-      "import" | "help" | "clear" | "library" | "transfer" | null
+      "import" | "help" | "clear" | "library" | "transfer" | "quit" | null
     >(null),
     [importText, setImportText] = useState(""),
     [importErrors, setImportErrors] = useState<string[]>([]);
@@ -399,8 +402,13 @@ function App() {
           if (!r.ok) throw new Error("Catalogue indisponible.");
           return r.json();
         })
-        .then((info) => setCatalogInfo(info))
+        .then((info) => {
+          setCatalogInfo(info);
+          setServerDown(false);
+        })
         .catch((e) => {
+          // A network failure (not an HTTP error) means the local server stopped.
+          if (e.name === "TypeError") setServerDown(true);
           if (e.name !== "AbortError")
             setCatalogInfo((previous) =>
               previous
@@ -413,6 +421,7 @@ function App() {
             );
         });
     update();
+    checkServer.current = update;
     const timer = setInterval(update, 60000);
     window.addEventListener("focus", update);
     return () => {
@@ -421,6 +430,21 @@ function App() {
       window.removeEventListener("focus", update);
     };
   }, []);
+  async function quit() {
+    setBusy("Fermeture d’Atelier Proxy…");
+    try {
+      await persistCurrent();
+      await post("/api/shutdown");
+      setDialog(null);
+      setClosed(true);
+      // Closes the --app window opened by the launcher when the browser allows it.
+      setTimeout(() => window.close(), 400);
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setBusy("");
+    }
+  }
   async function refreshCatalog() {
     setCatalogRefreshing(true);
     try {
@@ -864,6 +888,24 @@ function App() {
   return (
     <div className="app" onDragOver={outsideDrag} onDrop={outsideDrop} onDragLeave={e=>{if(!e.relatedTarget)setDeleteHover(false);}}>
       {draggingEntry && <div className={`drag-removal-hint ${deleteHover?'active':''}`} role="status"><Trash2 size={18}/><span>{deleteHover?'Relâchez pour retirer la carte et tous ses exemplaires':'Déposez hors des sections pour retirer la carte'}<small>Échap pour annuler</small></span></div>}
+      {closed && (
+        <div className="app-closed" role="status">
+          <Power size={34} />
+          <h1>Atelier Proxy est fermé.</h1>
+          <p>Vos decks sont enregistrés. Vous pouvez fermer cette fenêtre, puis relancer l’application depuis le menu Démarrer.</p>
+        </div>
+      )}
+      {serverDown && !closed && (
+        <div className="server-down" role="alert">
+          <span>
+            Le serveur local est arrêté. Relancez Atelier Proxy depuis le menu
+            Démarrer : vos decks enregistrés sont conservés.
+          </span>
+          <button className="button secondary" onClick={() => checkServer.current()}>
+            Réessayer
+          </button>
+        </div>
+      )}
       <header className="topbar">
         <a href="/" className="brand" aria-label="Atelier Proxy, accueil">
           <span className="brand-mark">
@@ -892,6 +934,9 @@ function App() {
           <button className="button subtle" onClick={() => setDialog("help")}>
             <CircleHelp size={17} />
             <span>Guide d’impression</span>
+          </button>
+          <button className="icon-button" title="Quitter Atelier Proxy" aria-label="Quitter Atelier Proxy" disabled={!!busy} onClick={() => setDialog("quit")}>
+            <Power size={18} />
           </button>
         </div>
       </header>
@@ -1025,12 +1070,13 @@ function App() {
         />
       )}
       {readingCard&&<CardDetailsDialog card={readingCard} onClose={()=>setReadingCard(null)}/>}
-      <ExportSelectionDialog selectionEditor={selectionEditor} setSelectionEditor={setSelectionEditor} setExportSelections={setExportSelections} />
-      <LibraryDialog dialog={dialog} selectionEditor={selectionEditor} busy={busy} setDialog={setDialog} showTransfer={showTransfer} newDeck={newDeck} newDeckName={newDeckName} setNewDeckName={setNewDeckName} settings={settings} exportDeckIds={exportDeckIds} setExportDeckIds={setExportDeckIds} libraryDecks={libraryDecks} exportSelectedDecks={exportSelectedDecks} shareDecks={shareDecks} libraryError={libraryError} setLibraryError={setLibraryError} exportSelections={exportSelections} editExportSelection={editExportSelection} switchDeck={switchDeck} deckId={deckId} deckAction={deckAction} setDeckAction={setDeckAction} manageDeck={manageDeck} renameValue={renameValue} setRenameValue={setRenameValue} />
-      <TransferDialog dialog={dialog} busy={busy} setDialog={setDialog} importFile={importFile} transferUrl={transferUrl} setTransferUrl={setTransferUrl} setIncomingRemote={setIncomingRemote} setIncomingDecks={setIncomingDecks} inspectDeckLink={inspectDeckLink} incomingRemote={incomingRemote} missingLanguage={missingLanguage} setMissingLanguage={setMissingLanguage} incomingDecks={incomingDecks} includedSections={includedSections} setIncludedSections={setIncludedSections} transferError={transferError} confirmTransfer={confirmTransfer} />
-      <ImportListDialog dialog={dialog} busy={busy} setDialog={setDialog} importText={importText} setImportText={setImportText} importErrors={importErrors} importList={importList} />
+      {selectionEditor && <ExportSelectionDialog selectionEditor={selectionEditor} setSelectionEditor={setSelectionEditor} setExportSelections={setExportSelections} />}
+      {dialog === "library" && !selectionEditor && <LibraryDialog selectionEditor={selectionEditor} busy={busy} setDialog={setDialog} showTransfer={showTransfer} newDeck={newDeck} newDeckName={newDeckName} setNewDeckName={setNewDeckName} settings={settings} exportDeckIds={exportDeckIds} setExportDeckIds={setExportDeckIds} libraryDecks={libraryDecks} exportSelectedDecks={exportSelectedDecks} shareDecks={shareDecks} libraryError={libraryError} setLibraryError={setLibraryError} exportSelections={exportSelections} editExportSelection={editExportSelection} switchDeck={switchDeck} deckId={deckId} deckAction={deckAction} setDeckAction={setDeckAction} manageDeck={manageDeck} renameValue={renameValue} setRenameValue={setRenameValue} />}
+      {dialog === 'transfer' && <TransferDialog busy={busy} setDialog={setDialog} importFile={importFile} transferUrl={transferUrl} setTransferUrl={setTransferUrl} setIncomingRemote={setIncomingRemote} setIncomingDecks={setIncomingDecks} inspectDeckLink={inspectDeckLink} incomingRemote={incomingRemote} missingLanguage={missingLanguage} setMissingLanguage={setMissingLanguage} incomingDecks={incomingDecks} includedSections={includedSections} setIncludedSections={setIncludedSections} transferError={transferError} confirmTransfer={confirmTransfer} />}
+      {dialog === "import" && <ImportListDialog busy={busy} setDialog={setDialog} importText={importText} setImportText={setImportText} importErrors={importErrors} importList={importList} />}
       {dialog === "clear" && <ClearDialog count={count} onClose={() => setDialog(null)} onConfirm={() => { setEntries([]); setDialog(null); }} />}
       {dialog === "help" && <HelpDialog onClose={() => setDialog(null)} />}
+      {dialog === "quit" && <QuitDialog busy={busy} onClose={() => setDialog(null)} onQuit={quit} />}
     </div>
   );
 }

@@ -1,18 +1,11 @@
 import React from "react";
 
-
 import { sectionOf, SECTIONS } from "../../deck-transfer.mjs";
-
-
-
 
 import { Dialog } from "../components";
 
-
-
-export function TransferDialog({ dialog, busy, setDialog, importFile, transferUrl, setTransferUrl, setIncomingRemote, setIncomingDecks, inspectDeckLink, incomingRemote, missingLanguage, setMissingLanguage, incomingDecks, includedSections, setIncludedSections, transferError, confirmTransfer }: any) {
-  return (<>
-      {dialog === 'transfer' && (
+export function TransferDialog({ busy, setDialog, importFile, transferUrl, setTransferUrl, setIncomingRemote, setIncomingDecks, inspectDeckLink, incomingRemote, missingLanguage, setMissingLanguage, incomingDecks, includedSections, setIncludedSections, transferError, confirmTransfer }: any) {
+  return (
         <Dialog title="Importer des decks" wide onClose={()=>{if(!busy)setDialog(null);}}>
           <div className="dialog-content">
             <p>Partage Atelier Proxy (.atelier.zip), ancienne sauvegarde JSON ou fichier YDK. L’import crée de nouveaux decks dans votre bibliothèque.</p>
@@ -41,6 +34,5 @@ export function TransferDialog({ dialog, busy, setDialog, importFile, transferUr
           </div>
           <footer><button className="button secondary" disabled={!!busy} onClick={()=>setDialog(null)}>Fermer</button><button className="button primary" disabled={!!busy||!includedSections.length||(!incomingRemote&&!incomingDecks.length)} onClick={confirmTransfer}>Importer les sections choisies</button></footer>
         </Dialog>
-      )}
-  </>);
+  );
 }

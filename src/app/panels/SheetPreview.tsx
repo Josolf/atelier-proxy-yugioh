@@ -2,14 +2,7 @@ import React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { CARD_BACK_URL, cutMarks, CARD_CORNER_RADIUS_MM, trimCornerHints, stripCutLines, bleedRect } from "../../domain.mjs";
 
-
-
-
-
-
 import { BorderBleed } from "../BorderBleed";
-
-
 
 export function SheetPreview({ page, pageCount, setPage, settings, previewPlan, latestPicture }: any) {
   return (

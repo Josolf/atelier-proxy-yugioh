@@ -12,12 +12,21 @@ import { importDeckLink } from './deck-links.mjs';
 import { resolveDeck } from './deck-resolve.mjs';
 import { refreshDeckTexts } from './deck-refresh.mjs';
 import { createBanlist } from './banlist.mjs';
+import { codeFingerprint, idleShutdown } from './lifecycle.mjs';
+import { deckBackups, cacheCleanup, markUsed } from './maintenance.mjs';
+import { spawn } from 'node:child_process';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const cache = path.join(root, ".cache");
 await mkdir(path.join(cache, "images"), { recursive: true });
 const alternativeArt = artworkSources({directory:path.join(cache,'artwork-sources')});
 const banlist=createBanlist({cache});
+const production = process.argv.includes("--production");
+const build = await codeFingerprint(root);
+// Unattended servers stop after 30 minutes without any open window.
+const idle = production && process.env.ATELIER_NO_IDLE_EXIT !== "1"
+  ? idleShutdown({ timeout: 30 * 60000, exit: () => process.exit(0) })
+  : null;
 const app = express();
 app.disable("x-powered-by");
 app.use((req, res, next) => {
@@ -25,6 +34,8 @@ app.use((req, res, next) => {
   if (!["localhost", "127.0.0.1", "["].includes(hostname))
     return res.status(403).json({ error: "Accès local uniquement." });
   res.setHeader("X-Content-Type-Options", "nosniff");
+  // The launcher's health probe must not keep an unattended server alive.
+  if (req.path !== "/api/health") idle?.touch();
   if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
     const origin = req.headers.origin;
     if (origin && origin !== `http://${req.headers.host}`)
@@ -35,9 +46,34 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.json({ limit: "150mb" }));
-const library = deckLibrary(
-  process.env.ATELIER_DATA_DIR || path.join(root, ".local", "decks"),
+const dataDir = process.env.ATELIER_DATA_DIR || path.join(root, ".local", "decks");
+const library = deckLibrary(dataDir);
+const backups = deckBackups({ library, directory: path.join(path.dirname(dataDir), "backups") });
+// Isolated test libraries must never decide which images of the real cache are unused.
+const cleanup = process.env.ATELIER_DATA_DIR ? null : cacheCleanup({ library, cache });
+function maintenance() {
+  backups.run().catch((e) => console.error("Sauvegarde des decks impossible :", e.message));
+  cleanup?.run().then(
+    (r) => r.removed && console.log(`Cache : ${r.removed} fichier(s) inutilisé(s) supprimé(s).`),
+    (e) => console.error("Nettoyage du cache impossible :", e.message),
+  );
+}
+setTimeout(maintenance, 15000).unref();
+setInterval(maintenance, 6 * 3600000).unref();
+app.get("/api/backups", async (_req, res) =>
+  res.set("Cache-Control", "no-store").json({ backups: await backups.list() }),
 );
+app.post("/api/backups/run", async (_req, res) => res.json(await backups.run(true)));
+app.post("/api/backups/open", async (_req, res) => {
+  await mkdir(backups.directory, { recursive: true });
+  spawn("explorer.exe", [backups.directory], { detached: true, stdio: "ignore" }).unref();
+  res.json({ opened: true });
+});
+app.post("/api/shutdown", (_req, res) => {
+  res.json({ stopping: true });
+  // Let the response and any queued deck write finish before exiting.
+  setTimeout(() => process.exit(0), 300);
+});
 app.get("/api/decks", async (_req, res) => res.json(await library.list()));
 app.post('/api/decks/import', async (req,res)=>res.status(201).json(await library.importMany(req.body.decks)));
 app.post('/api/deck-link', async (req,res)=>res.json(await importDeckLink(req.body.url)));
@@ -102,11 +138,14 @@ async function atomicWrite(file, bytes) {
   await writeFile(temp, bytes);
   await rename(temp, file);
 }
-app.get("/api/health", (_req, res) =>
-  res.json({
+app.get("/api/health", async (_req, res) =>
+  res.set("Cache-Control", "no-store").json({
     ok: true,
     app: "atelier-proxy",
     version: 2,
+    build,
+    // True when the files on disk changed since this server started.
+    stale: process.env.ATELIER_TEST_STALE === "1" || (await codeFingerprint(root)) !== build,
     catalog: catalog.status().state,
   }),
 );
@@ -154,7 +193,9 @@ async function imageBytes(id, kind) {
   const key = `${kind}-${id}`;
   const file = path.join(cache, "images", `${key}.jpg`);
   try {
-    return await readFile(file);
+    const bytes = await readFile(file);
+    markUsed(file);
+    return bytes;
   } catch {}
   if (pendingImages.has(key)) return pendingImages.get(key);
   const promise = imageQueue.then(async () => {
@@ -209,7 +250,7 @@ app.get('/api/artwork/:id/:image', async (req,res) => {
 app.use("/api", (_req, res) =>
   res.status(404).json({ error: "Route inconnue." }),
 );
-if (process.argv.includes("--production")) {
+if (production) {
   app.use(express.static(path.join(root, "dist")));
   app.get("/{*path}", (_req, res) =>
     res.sendFile(path.join(root, "dist", "index.html")),
