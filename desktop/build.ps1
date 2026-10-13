@@ -17,5 +17,5 @@ $graphics.DrawRectangle([Drawing.Pens]::White,24,9,26,41)
 $icon = [Drawing.Icon]::FromHandle($bitmap.GetHicon())
 $stream = [IO.File]::Create((Join-Path $PSScriptRoot 'atelier.ico'))
 try { $icon.Save($stream) } finally { $stream.Dispose(); $graphics.Dispose(); $bitmap.Dispose(); $blue.Dispose(); $white.Dispose(); $line.Dispose() }
-& $compilerPath /nologo /target:winexe /reference:System.Windows.Forms.dll "/win32icon:$PSScriptRoot\atelier.ico" "/out:$projectPath\Atelier Proxy.exe" "$PSScriptRoot\Launcher.cs"
+& $compilerPath /nologo /target:winexe /reference:System.Windows.Forms.dll /reference:System.Management.dll "/win32icon:$PSScriptRoot\atelier.ico" "/out:$projectPath\Atelier Proxy.exe" "$PSScriptRoot\Launcher.cs"
 if ($LASTEXITCODE -ne 0) { throw 'Compilation du lanceur impossible.' }

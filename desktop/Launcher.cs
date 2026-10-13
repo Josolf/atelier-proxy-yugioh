@@ -71,9 +71,36 @@ internal static class Launcher {
         }
         for (int i = 0; i < 40; i++) {
             if (Check(port) == Probe.Free) return;
+            if (i == 8) StopOwnServer(port);
             Thread.Sleep(250);
         }
         throw new Exception("Une ancienne version d'Atelier Proxy tourne encore sur le port " + port + ". Redemarrez Windows, puis relancez Atelier Proxy. Vos decks sont conserves.");
+    }
+    // Versions older than /api/shutdown ignore the request: stop the listening
+    // process only if it is node.exe running this folder's server\index.mjs.
+    static void StopOwnServer(int port) {
+        try {
+            var netstat = new ProcessStartInfo("netstat.exe", "-ano -p TCP");
+            netstat.UseShellExecute = false;
+            netstat.RedirectStandardOutput = true;
+            netstat.CreateNoWindow = true;
+            string output;
+            using (var p = Process.Start(netstat)) { output = p.StandardOutput.ReadToEnd(); p.WaitForExit(); }
+            string server = Path.Combine(Root, "server", "index.mjs");
+            foreach (string line in output.Split('\n')) {
+                string[] parts = line.Split(new[] { ' ', '\t', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+                int pid;
+                if (parts.Length < 5 || parts[3] != "LISTENING" || !parts[1].EndsWith(":" + port) || !int.TryParse(parts[4], out pid)) continue;
+                using (var search = new System.Management.ManagementObjectSearcher("SELECT Name, CommandLine FROM Win32_Process WHERE ProcessId=" + pid))
+                    foreach (System.Management.ManagementObject process in search.Get()) {
+                        string name = Convert.ToString(process["Name"]), command = Convert.ToString(process["CommandLine"]);
+                        if (name.Equals("node.exe", StringComparison.OrdinalIgnoreCase) && command.IndexOf(server, StringComparison.OrdinalIgnoreCase) >= 0) {
+                            Log("Stopping outdated server PID=" + pid);
+                            Process.GetProcessById(pid).Kill();
+                        }
+                    }
+            }
+        } catch (Exception e) { Log("Outdated server not stopped: " + e.Message); }
     }
     static void Start(string node, int port) {
         var start = new ProcessStartInfo(node, "\"" + Path.Combine(Root, "server", "index.mjs") + "\" --production");

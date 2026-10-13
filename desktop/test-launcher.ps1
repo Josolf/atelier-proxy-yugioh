@@ -39,6 +39,22 @@ try {
     if ($replacement -eq $stale.Id -or !$stale.HasExited) { throw 'Le serveur obsolete n''a pas ete remplace.' }
     Write-Output 'PASS: serveur obsolete arrete puis remplace automatiquement.'
 
+    # A server from before the update ignores the stop request: the launcher
+    # stops this folder's node process itself, then starts the current code.
+    Stop-Process -Id $replacement -Confirm:$false; Start-Sleep -Milliseconds 500
+    $env:PORT = "$testPort"; $env:ATELIER_TEST_LEGACY = '1'; $env:ATELIER_NO_BROWSER = '1'
+    $old = Start-Process -FilePath 'node' -ArgumentList "`"$projectPath\server\index.mjs`"",'--production' -WorkingDirectory $projectPath -WindowStyle Hidden -PassThru
+    Remove-Item Env:ATELIER_TEST_LEGACY, Env:PORT, Env:ATELIER_NO_BROWSER
+    $created += $old.Id
+    for ($i = 0; $i -lt 60 -and !(Owner $testPort); $i++) { Start-Sleep -Milliseconds 250 }
+    if ((Owner $testPort) -ne $old.Id) { throw 'Le serveur ancienne version simule n''a pas demarre.' }
+    Launch 45000
+    $replacement = Owner $testPort
+    $created += $replacement
+    if ($replacement -eq $old.Id -or !$old.HasExited) { throw 'L''ancienne version n''a pas ete remplacee.' }
+    if (!(Invoke-RestMethod "http://127.0.0.1:$testPort/api/health").build) { throw 'Le serveur relance n''est pas a jour.' }
+    Write-Output 'PASS: ancienne version sans arret a distance remplacee automatiquement.'
+
     # A port taken by another program is skipped.
     Stop-Process -Id $replacement -Confirm:$false; Start-Sleep -Milliseconds 500
     $blocker = New-Object System.Net.HttpListener

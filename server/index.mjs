@@ -74,7 +74,10 @@ app.post("/api/backups/open", async (_req, res) => {
 const preferences = preferencesStore(path.join(path.dirname(dataDir), "preferences.json"));
 app.get("/api/preferences", async (_req, res) => res.set("Cache-Control", "no-store").json(await preferences.read()));
 app.put("/api/preferences", async (req, res) => res.json(await preferences.update(req.body)));
-app.post("/api/shutdown", (_req, res) => {
+// ATELIER_TEST_LEGACY simulates a pre-update server for desktop/test-launcher.ps1.
+const legacy = process.env.ATELIER_TEST_LEGACY === "1";
+app.post("/api/shutdown", (_req, res, next) => {
+  if (legacy) return next();
   res.json({ stopping: true });
   // Let the response and any queued deck write finish before exiting.
   setTimeout(() => process.exit(0), 300);
@@ -150,7 +153,7 @@ app.get("/api/health", async (_req, res) =>
     ok: true,
     app: "atelier-proxy",
     version: 2,
-    build,
+    build: legacy ? undefined : build,
     // True when the files on disk changed since this server started.
     stale: process.env.ATELIER_TEST_STALE === "1" || (await codeFingerprint(root)) !== build,
     catalog: catalog.status().state,
