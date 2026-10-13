@@ -227,6 +227,14 @@ test("Résolution : art alternatif, français et Side indépendant du Main ; auc
     () => resolveDeck({ main: [987], extra: [], side: [] }, catalog),
     /987.*Aucun deck/,
   );
+  const beta = await resolveDeck(
+    { main: [101402092, 101402092], extra: [], side: [] },
+    { ...catalog, get: async () => [{ ...card, beta_id: 101402092 }] },
+  );
+  assert.deepEqual(
+    beta.entries.map((e) => [e.card.id, e.artId, e.quantity]),
+    [[123, 123, 2]],
+  );
   await assert.rejects(
     () =>
       resolveDeck(

@@ -11,6 +11,11 @@ export async function resolveDeck(value, catalog) {
   for (const c of all)
     for (const art of c.card_images || [])
       if (!arts.has(art.id)) arts.set(art.id, c);
+  // Decks built before a card's release keep its temporary pre-release ID
+  // (e.g. 101402092), which YGOPRODeck later replaces by the official password.
+  for (const c of all)
+    if (c.beta_id && !byId.has(c.beta_id) && !arts.has(c.beta_id))
+      arts.set(c.beta_id, c);
   const requested = [...new Set(SECTIONS.flatMap((s) => deck[s]))];
   const unknown = requested.filter((id) => !byId.has(id) && !arts.has(id));
   if (unknown.length)
