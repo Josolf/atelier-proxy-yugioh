@@ -1,0 +1,105 @@
+import React, { useEffect, useRef, useState } from "react";
+import { CircleHelp, Minus, Plus, X } from "lucide-react";
+import type { CardData } from "../render";
+
+export function Dialog({
+  title,
+  children,
+  onClose,
+  wide = false,
+}: {
+  title: string;
+  children: React.ReactNode;
+  onClose: () => void;
+  wide?: boolean;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  return (
+    <dialog
+      className={wide ? "dialog wide" : "dialog"}
+      ref={ref}
+      onCancel={onClose}
+      onClick={(e) => {
+        if (e.target === ref.current) onClose();
+      }}
+    >
+      <header>
+        <h2>{title}</h2>
+        <button className="icon-button" aria-label="Fermer" onClick={onClose}>
+          <X size={20} />
+        </button>
+      </header>
+      {children}
+    </dialog>
+  );
+}
+export function Quantity({
+  value,
+  onChange,
+  name,
+  disabled = false,
+}: {
+  value: number;
+  onChange: (n: number) => void;
+  name: string;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="quantity">
+      <button
+        disabled={disabled || value <= 1}
+        onClick={() => onChange(value - 1)}
+        aria-label={`Retirer un exemplaire de ${name}`}
+      >
+        <Minus size={13} />
+      </button>
+      <input
+        aria-label={`Quantité de ${name}`}
+        type="number"
+        min={1}
+        max={99}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => {
+          const n = Number(e.target.value);
+          if (Number.isInteger(n) && n >= 1 && n <= 99) onChange(n);
+        }}
+      />
+      <button
+        disabled={disabled || value >= 99}
+        onClick={() => onChange(value + 1)}
+        aria-label={`Ajouter un exemplaire de ${name}`}
+      >
+        <Plus size={13} />
+      </button>
+    </div>
+  );
+}
+export function OptionHelp({name,children}:{name:string;children:React.ReactNode}) {
+  const [open,setOpen]=useState(false);
+  const anchor=useRef<HTMLButtonElement>(null);
+  const [position,setPosition]=useState({left:12,top:12});
+  function show(){const rect=anchor.current?.getBoundingClientRect();if(rect)setPosition({left:Math.max(12,Math.min(innerWidth-242,rect.right-230)),top:Math.max(12,Math.min(innerHeight-250,rect.bottom))});setOpen(true);}
+  const id=React.useId();
+  return <span className="option-help" onMouseEnter={show} onMouseLeave={()=>setOpen(false)}>
+    <button ref={anchor} type="button" aria-label={`Aide : ${name}`} aria-expanded={open} aria-describedby={open?id:undefined}
+      onFocus={show} onBlur={()=>setOpen(false)}
+      onClick={e=>{e.preventDefault();e.stopPropagation();show();}}
+      onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setOpen(false);}}}>
+      <CircleHelp size={14}/>
+    </button>
+    {open && <span id={id} role="tooltip" className="option-tooltip" style={position}>{children}</span>}
+  </span>;
+}
+
+export function BanBadge({card,list}:{card:CardData,list:any}) {
+  if(!list?.available)return null;
+  if(!card.konami_id)return <span className="ban-badge unknown" title="Statut TCG non vérifié : identifiant Konami absent" aria-label="Statut TCG non vérifié">?</span>;
+  const status=list.byKonami?.[card.konami_id];
+  if(status==null)return null;
+  const label=['Interdite','Limitée à 1','Semi-limitée à 2'][status];
+  return <span className={`ban-badge ban-${status}`} role="img" aria-label={`${label} · TCG Advanced`} title={`${label} · TCG Advanced · liste du ${list.effectiveDate}${list.stale?' · dernière liste enregistrée, vérification nécessaire':''}`}>{status===0?'⊘':status}</span>;
+}

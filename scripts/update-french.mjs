@@ -1,6 +1,6 @@
 // Regenerate the supplemental French Pendulum texts from the EDOPro community database.
 import { DatabaseSync } from "node:sqlite";
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { writeFile, mkdir } from "node:fs/promises";
 import { splitFrenchDatabaseText } from "../src/domain.mjs";
 await mkdir("data", { recursive: true });
 await mkdir(".cache", { recursive: true });

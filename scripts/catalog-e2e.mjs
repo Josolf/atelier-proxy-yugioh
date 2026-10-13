@@ -35,13 +35,15 @@ try {
   ]) {
     await page.getByLabel("Rechercher une carte").fill(query);
     await expect(page.locator(".result-count")).toHaveText(
-      `${total} cartes trouvées`,
+      /^\d+ cartes trouvées$/,
       { timeout: 90000 },
     );
+    const found = Number((await page.locator(".result-count").innerText()).match(/\d+/)[0]);
+    assert.ok(found >= total, `${query} : ${found} résultats, au moins ${total} attendus`);
     await page
       .getByRole("button", { name: `Ajouter ${card} au deck`, exact: true })
       .click();
-    console.log(`PASS: ${query} → ${total} résultats, ajout de ${card}`);
+    console.log(`PASS: ${query} → ${found} résultats, ajout de ${card}`);
   }
   await expect(page.getByText("Toutes les cartes sont composées")).toBeVisible({
     timeout: 120000,

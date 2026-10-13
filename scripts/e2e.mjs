@@ -152,7 +152,7 @@ try {
     "PASS: quantités, pagination 9+1, artwork alternatif et import personnel.",
   );
   await page
-    .getByRole("textbox", { name: "Rechercher une carte" })
+    .getByRole("combobox", { name: "Rechercher une carte" })
     .fill("FLORAISON DE CENDRES");
   const add = page.getByRole("button", {
     name: `Ajouter ${ash} au deck`,

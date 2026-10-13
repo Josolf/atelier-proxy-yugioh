@@ -401,7 +401,7 @@ try {
   if (process.argv.includes('--partial')) {
     await page.getByRole('button',{name:'Fermer',exact:true}).last().click();
     await page.setViewportSize({width:1440,height:1100});
-    const full=await post('/api/decks',{name:'Complet QA',entries:[{...entries[0],quantity:9}],settings:{dpi:350}});
+    await post('/api/decks',{name:'Complet QA',entries:[{...entries[0],quantity:9}],settings:{dpi:350}});
     const partial=await post('/api/decks',{name:'Partiel QA',entries:[{...entries[0],quantity:3},entries[2]],settings:{dpi:350}});
     await page.getByRole('button',{name:'Mes decks',exact:true}).click();
     await page.getByRole('button',{name:'Ouvrir le deck Partiel QA',exact:true}).click();

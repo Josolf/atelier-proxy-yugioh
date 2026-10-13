@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { atomicJson, sourceLoader } from "./catalog-sources.mjs";
-import { mergeCatalog, searchCards, suggestCards, isExactSearch, applyFrench } from "./catalog-merge.mjs";
+import { mergeCatalog, searchCards, suggestCards, isExactSearch, applyFrench, indexCards } from "./catalog-merge.mjs";
 import { officialFrench } from "./official-fr.mjs";
 import {yugipediaFrench} from './yugipedia-fr.mjs';
 import {hasOfficialFrench,textSnapshot} from '../src/card-language.mjs';
@@ -28,7 +28,7 @@ export function createCatalog({
   let initial;
   async function rebuild() {
     cards = mergeCatalog(snapshot, await official.entries(), await wiki.entries?.() || []);
-    byId = new Map(cards.map((c) => [c.id, c]));
+    byId = indexCards(cards);
   }
   function status() {
     return {
@@ -95,7 +95,7 @@ export function createCatalog({
         else await atomicJson(file, next);
         snapshot = next;
         cards = merged;
-        byId = new Map(cards.map((c) => [c.id, c]));
+        byId = indexCards(cards);
         lastError = "";
         official.resetFailures();
         nextAttempt = now() + (snapshot.warnings?.length ? 5 * 60000 : ttl);
@@ -176,7 +176,7 @@ export function createCatalog({
     async ids(ids, {retryFrench = false} = {}) {
       await get();
       const found = await resolveMany(
-        ids.map((id) => byId.get(id)).filter(Boolean), retryFrench,
+        [...new Set(ids.map((id) => byId.get(id)).filter(Boolean))], retryFrench,
       );
       return { data: found, total: found.length, catalog: status() };
     },

@@ -113,19 +113,19 @@ try {
   };
   await ready();
   if (strips) {
-    await page.getByLabel("Lignes horizontales pour massicot").check();
+    await page.getByLabel("Lignes horizontales pour massicot", { exact: true }).check();
     await saved();
     await page.reload();
     await ready();
     await expect(
-      page.getByLabel("Lignes horizontales pour massicot"),
+      page.getByLabel("Lignes horizontales pour massicot", { exact: true }),
     ).toBeChecked();
   }
   await page
-    .getByLabel("Aspect du fond perdu")
+    .getByLabel("Aspect du fond perdu", { exact: true })
     .selectOption(edge ? "edge" : "black");
-  const bleed = page.getByLabel("Fond perdu par côté");
-  const gap = page.getByLabel("Espacement entre les cartes");
+  const bleed = page.getByLabel("Fond perdu par côté", { exact: true });
+  const gap = page.getByLabel("Espacement entre les cartes", { exact: true });
   await expect(bleed).toHaveValue("1");
   await expect(gap).toHaveValue("3");
   await bleed.selectOption("0");
@@ -158,11 +158,11 @@ try {
     await expect(page.locator(".paper-card image").first()).toHaveAttribute("clip-path", /trim-preview/);
     await bleed.selectOption("1");
     await expect(
-      page.getByLabel("Micro-repères de centrage 59 × 86 mm"),
+      page.getByLabel("Micro-repères de centrage 59 × 86 mm", { exact: true }),
     ).toBeChecked();
-    await page.getByLabel("Micro-repères de centrage 59 × 86 mm").uncheck();
+    await page.getByLabel("Micro-repères de centrage 59 × 86 mm", { exact: true }).uncheck();
     await expect(page.locator(".trim-hints line")).toHaveCount(0);
-    await page.getByLabel("Micro-repères de centrage 59 × 86 mm").check();
+    await page.getByLabel("Micro-repères de centrage 59 × 86 mm", { exact: true }).check();
   }
   if (strips)
     await expect(page.locator(".paper-strip-lines line")).toHaveCount(4);
@@ -178,16 +178,16 @@ try {
   }
   await page.screenshot({ path: "tmp/qa/bleed-ui.png", fullPage: true });
   if (duplex) {
-    await page.getByLabel("Résolution de composition").selectOption("1200");
-    await page.getByLabel("Ajouter les dos Yu-Gi-Oh! (recto-verso)").check();
+    await page.getByLabel("Résolution de composition", { exact: true }).selectOption("1200");
+    await page.getByLabel("Ajouter les dos Yu-Gi-Oh! (recto-verso)", { exact: true }).check();
     await saved();
     await page.reload();
     await ready();
-    await expect(page.getByLabel("Résolution de composition")).toHaveValue(
+    await expect(page.getByLabel("Résolution de composition", { exact: true })).toHaveValue(
       "1200",
     );
     await expect(
-      page.getByLabel("Ajouter les dos Yu-Gi-Oh! (recto-verso)"),
+      page.getByLabel("Ajouter les dos Yu-Gi-Oh! (recto-verso)", { exact: true }),
     ).toBeChecked();
     await page
       .getByRole("button", { name: "Planches A4", exact: true })
@@ -266,7 +266,7 @@ try {
     assert.equal(savedSettings.duplex, true);
     assert.equal(savedSettings.dpi, 1200);
     // Second export uses cached high-resolution renders; exercise short edge + 0.5 mm.
-    await page.getByLabel("Retournement recto-verso").selectOption("short");
+    await page.getByLabel("Retournement recto-verso", { exact: true }).selectOption("short");
     await bleed.selectOption("0.5");
     await saved();
     await expect(page.locator(".paper-card image")).toHaveAttribute("transform", /rotate\(180/);

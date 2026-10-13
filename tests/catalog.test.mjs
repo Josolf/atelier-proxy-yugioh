@@ -348,3 +348,14 @@ test("Source officielle : correspondances de recherche exclusivement par identif
     /indisponible/,
   );
 });
+
+test("Index : identifiant principal prioritaire, puis illustrations alternatives et numéros de prépublication", async () => {
+  const { indexCards, searchCards } = await import("../server/catalog-merge.mjs");
+  const a = { id: 16178683, name: "Dragon Pendule", card_images: [{ id: 16178683 }, { id: 16178681 }], beta_id: 100000001 };
+  const b = { id: 16178681, name: "Autre", card_images: [{ id: 16178681 }] };
+  assert.equal(indexCards([a]).get(16178681), a);
+  assert.equal(indexCards([a]).get(100000001), a);
+  assert.equal(indexCards([a, b]).get(16178681), b, "un identifiant principal n'est jamais masqué");
+  assert.deepEqual(searchCards([a], "16178681").map((c) => c.id), [16178683]);
+  assert.deepEqual(searchCards([a], "100000001").map((c) => c.id), [16178683]);
+});

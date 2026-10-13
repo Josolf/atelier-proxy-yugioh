@@ -77,7 +77,7 @@ try {
       `tmp/qa/variant-${i + 1}.png`,
       Buffer.from(images[i].split(",")[1], "base64"),
     );
-  await page.getByLabel("Résolution de composition").selectOption("600");
+  await page.getByLabel("Résolution de composition", { exact: true }).selectOption("600");
   await page
     .getByRole("button", { name: "Enregistrer le ZIP…", exact: true })
     .click();
@@ -99,10 +99,11 @@ try {
   const pdf = await PDFDocument.load(bytes);
   assert.equal(pdf.getPageCount(), 1);
   const objects = pdf.getPage(0).node.Resources().lookup(PDFName.of("XObject"));
-  for (const key of objects.keys()) {
-    const image = objects.lookup(key);
-    assert.equal(image.dict.get(PDFName.of("Width")).asNumber(), 1394);
-  }
+  // Edge-bleed strips are tiny lossless crops; full card renders must be 600 ppp.
+  const widths = objects.keys().map((key) => objects.lookup(key).dict.get(PDFName.of("Width")).asNumber());
+  const cards = widths.filter((w) => w > 100);
+  assert.ok(cards.length > 0);
+  for (const width of cards) assert.equal(width, 1394);
   assert.deepEqual(errors, []);
   console.log(
     "PASS: Rituel, cinq variantes Pendule, trois icônes Magie, export 600 ppp et branche Enregistrer sous.",

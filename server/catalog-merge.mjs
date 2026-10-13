@@ -94,27 +94,42 @@ export function mergeCatalog(snapshot, official = [], wiki = []) {
   });
 }
 
+// Card lookup by any identifier a deck may carry: the main password first,
+// then alternative artwork IDs, then temporary pre-release IDs. YGOPRODeck
+// sometimes promotes another artwork to the main ID, and decks built before a
+// release keep the beta ID (e.g. 101402092).
+export function indexCards(cards) {
+  const index = new Map(cards.map((c) => [c.id, c]));
+  for (const c of cards)
+    for (const art of c.card_images || [])
+      if (!index.has(art.id)) index.set(art.id, c);
+  for (const c of cards)
+    if (c.beta_id && !index.has(c.beta_id)) index.set(c.beta_id, c);
+  return index;
+}
+
 const searchIndex=new WeakMap();
 const nameOrder=new Intl.Collator('fr');
 function indexed(card) {
-  const source=JSON.stringify([card.name,card.name_en,card.archetype,card.aliases]);
+  const source=JSON.stringify([card.name,card.name_en,card.archetype,card.aliases,card.beta_id]);
   const saved=searchIndex.get(card);
   if(saved?.source===source)return saved;
   const names=[card.name,card.name_en,...(card.aliases||[])].filter(Boolean).map(normalize);
   const fields=normalize([...names,card.archetype||''].join(' '));
-  const result={source,names,fields,words:[...new Set(fields.split(' '))],compact:names.map(n=>n.replaceAll(' ',''))};
+  const numbers=[card.id,card.beta_id,...(card.card_images||[]).map(i=>i.id)].filter(Boolean).map(String);
+  const result={source,names,fields,numbers,words:[...new Set(fields.split(' '))],compact:names.map(n=>n.replaceAll(' ',''))};
   searchIndex.set(card,result);
   return result;
 }
 export function isExactSearch(card,query) {
   const q=normalize(query);
-  return indexed(card).names.includes(q)||String(card.id)===q;
+  return indexed(card).names.includes(q)||indexed(card).numbers.includes(q);
 }
 export function searchCards(cards, query) {
   const q = normalize(query),
     words = q.split(" ");
   if (!q) return [];
-  const exact = (c) => indexed(c).names.includes(q)||String(c.id)===q;
+  const exact = (c) => indexed(c).names.includes(q)||indexed(c).numbers.includes(q);
   return cards
     .filter((c) => exact(c) || words.every((w) => indexed(c).fields.includes(w)))
     .sort(

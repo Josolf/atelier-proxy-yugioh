@@ -590,6 +590,37 @@ button:hover:not(:disabled) {
   color: #7a8b9c;
   margin: 0 0 26px;
 }
+.deck-welcome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+  border: 1px dashed #b8cadd;
+  border-radius: 8px;
+  background: #f7fafd;
+}
+.deck-welcome h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 600;
+  color: #304b65;
+}
+.deck-welcome p {
+  margin: 0;
+  font-size: 12px;
+  color: #6e7e8e;
+}
+.deck-welcome-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.deck-welcome-actions .sample-button {
+  margin-top: 0;
+}
 .sample-button {
   margin-top: 13px;
   color: #7a8fa4;
