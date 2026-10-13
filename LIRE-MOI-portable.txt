@@ -1,0 +1,9 @@
+ATELIER PROXY - VERSION PORTABLE
+
+1. Decompressez tout le ZIP dans un dossier.
+2. Double-cliquez sur « Demarrer portable.cmd ».
+3. Gardez la fenetre noire ouverte pendant l'utilisation.
+4. Ouvrez http://localhost:3000 si le navigateur ne s'ouvre pas automatiquement.
+
+Cette archive contient Node.js portable et les dependances necessaires.
+Le dossier .local contient les decks et reglages sauvegardes.

@@ -1,0 +1,244 @@
+import express from "express";
+import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createCatalog } from "./catalog.mjs";
+import { deckLibrary } from "./library.mjs";
+import { createPrintDocument } from "../src/print.mjs";
+import { CARD_BACK_KEY, CARD_BACK_URL } from "../src/domain.mjs";
+import { openBrowser } from "./browser.mjs";
+import { artworkSources } from './artwork-sources.mjs';
+import { importDeckLink } from './deck-links.mjs';
+import { resolveDeck } from './deck-resolve.mjs';
+import { refreshDeckTexts } from './deck-refresh.mjs';
+import { createBanlist } from './banlist.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const cache = path.join(root, ".cache");
+await mkdir(path.join(cache, "images"), { recursive: true });
+const alternativeArt = artworkSources({directory:path.join(cache,'artwork-sources')});
+const banlist=createBanlist({cache});
+const app = express();
+app.disable("x-powered-by");
+app.use((req, res, next) => {
+  const hostname = (req.headers.host || "").split(":")[0];
+  if (!["localhost", "127.0.0.1", "["].includes(hostname))
+    return res.status(403).json({ error: "Accès local uniquement." });
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+    const origin = req.headers.origin;
+    if (origin && origin !== `http://${req.headers.host}`)
+      return res.status(403).json({ error: "Origine non autorisée." });
+    if (!req.is("application/json"))
+      return res.status(415).json({ error: "Format JSON requis." });
+  }
+  next();
+});
+app.use(express.json({ limit: "150mb" }));
+const library = deckLibrary(
+  process.env.ATELIER_DATA_DIR || path.join(root, ".local", "decks"),
+);
+app.get("/api/decks", async (_req, res) => res.json(await library.list()));
+app.post('/api/decks/import', async (req,res)=>res.status(201).json(await library.importMany(req.body.decks)));
+app.post('/api/deck-link', async (req,res)=>res.json(await importDeckLink(req.body.url)));
+app.post('/api/deck-resolve', async (req,res)=>res.json(await resolveDeck(req.body,catalog)));
+app.post('/api/deck-refresh',async(req,res)=>res.json(await refreshDeckTexts(req.body.entries,catalog)));
+app.get('/api/banlist',async(_req,res)=>res.set('Cache-Control','no-store').json(await banlist.get()));
+app.post('/api/banlist/refresh',async(_req,res)=>res.set('Cache-Control','no-store').json(await banlist.get(true)));
+app.get("/api/decks/:id", async (req, res) =>
+  res.json(await library.read(req.params.id)),
+);
+app.post("/api/decks", async (req, res) =>
+  res.status(201).json(await library.write(null, req.body)),
+);
+app.put("/api/decks/:id", async (req, res) =>
+  res.json(await library.write(req.params.id, req.body, req.body.revision)),
+);
+app.delete("/api/decks/:id", async (req, res) =>
+  res.json(await library.remove(req.params.id, req.body.revision)),
+);
+const printJobs = new Map();
+app.post("/api/print-jobs", async (req, res) => {
+  const { entries, images, settings } = req.body;
+  if (
+    !Array.isArray(images) ||
+    images.length > 180 ||
+    !Array.isArray(entries) ||
+    entries.length > 180
+  )
+    throw new Error("Planche invalide.");
+  const map = new Map(images.map((i) => [i.key, { url: i.url }]));
+  // One local asset, not a multi-megabyte data URI repeated for every back.
+  map.set(CARD_BACK_KEY, { url: CARD_BACK_URL });
+  const html = createPrintDocument(entries, map, settings, true);
+  const id = crypto.randomUUID();
+  const cutoff = Date.now() - 3600000;
+  for (const [key, job] of printJobs)
+    if (job.time < cutoff) printJobs.delete(key);
+  while (printJobs.size >= 3) printJobs.delete(printJobs.keys().next().value);
+  printJobs.set(id, { html, time: Date.now() });
+  const url = `http://localhost:${port}/print/${id}`;
+  let opened = false,
+    warning = "";
+  try {
+    opened = await openBrowser(url);
+  } catch (e) {
+    warning = e.message;
+  }
+  res.json({ url, opened, warning });
+});
+app.get("/print/:id", (req, res) => {
+  const job = printJobs.get(req.params.id);
+  if (!job || Date.now() - job.time > 3600000)
+    return res
+      .status(404)
+      .type("text")
+      .send("Cette planche a expiré. Relancez Imprimer dans Atelier Proxy.");
+  res.set("Cache-Control", "no-store").type("html").send(job.html);
+});
+const catalog = createCatalog({ cache });
+async function atomicWrite(file, bytes) {
+  const temp = `${file}.${crypto.randomUUID()}.tmp`;
+  await writeFile(temp, bytes);
+  await rename(temp, file);
+}
+app.get("/api/health", (_req, res) =>
+  res.json({
+    ok: true,
+    app: "atelier-proxy",
+    version: 2,
+    catalog: catalog.status().state,
+  }),
+);
+app.get("/api/catalog/status", async (_req, res) => {
+  try {
+    await catalog.get();
+  } catch {
+    /* Status still explains the failure. */
+  }
+  res.set("Cache-Control", "no-store").json(catalog.status());
+});
+app.post("/api/catalog/refresh", async (_req, res) => {
+  await catalog.refresh(true);
+  res.set("Cache-Control", "no-store").json(catalog.status());
+});
+app.get('/api/cards/autocomplete',async(req,res)=>{
+  res.set('Cache-Control','no-store');
+  const query=String(req.query.q||'').trim().slice(0,150);
+  if(query.length<2)return res.json({data:[],approximate:false});
+  res.json(await catalog.autocomplete(query));
+});
+app.get("/api/cards", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  if (req.query.ids) {
+    const ids = String(req.query.ids).split(",").slice(0, 200).map(Number);
+    return res.json(await catalog.ids(ids));
+  }
+  const query = String(req.query.q || "")
+    .trim()
+    .slice(0, 150);
+  if (!query || (query.length < 2 && !/^\d$/.test(query)))
+    return res.json({ data: [], total: 0, catalog: catalog.status() });
+  const offset = Math.max(0, Math.trunc(Number(req.query.offset) || 0));
+  res.json(await catalog.search(query, offset));
+});
+app.get('/api/text-sources/:id',async(req,res)=>{
+  const id=Number(req.params.id);
+  if(!Number.isInteger(id)||id<1||id>99999999)return res.status(400).json({error:'Identifiant invalide.'});
+  res.set('Cache-Control','no-store').json(await catalog.textSources(id));
+});
+// One outbound image at a time, at most four per second. Successful images persist on disk.
+let imageQueue = Promise.resolve();
+const pendingImages = new Map();
+async function imageBytes(id, kind) {
+  const key = `${kind}-${id}`;
+  const file = path.join(cache, "images", `${key}.jpg`);
+  try {
+    return await readFile(file);
+  } catch {}
+  if (pendingImages.has(key)) return pendingImages.get(key);
+  const promise = imageQueue.then(async () => {
+    const response = await fetch(
+      `https://images.ygoprodeck.com/images/${kind === "art" ? "cards_cropped" : "cards"}/${id}.jpg`,
+      { signal: AbortSignal.timeout(30000) },
+    );
+    if (!response.ok)
+      throw new Error(
+        `Illustration indisponible (${response.status}). Réessayez.`,
+      );
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.length < 3 || bytes[0] !== 0xff || bytes[1] !== 0xd8)
+      throw new Error("Image reçue invalide.");
+    await atomicWrite(file, bytes);
+    return bytes;
+  });
+  imageQueue = promise
+    .catch(() => {})
+    .then(() => new Promise((r) => setTimeout(r, 250)));
+  pendingImages.set(key, promise);
+  try {
+    return await promise;
+  } finally {
+    pendingImages.delete(key);
+  }
+}
+app.get("/api/images/:id", async (req, res) => {
+  if (!/^\d{1,12}$/.test(req.params.id))
+    return res.status(400).json({ error: "Identifiant invalide." });
+  const kind = req.query.kind === "card" ? "card" : "art";
+  const bytes = await imageBytes(req.params.id, kind);
+  res
+    .set("Cache-Control", "public, max-age=31536000, immutable")
+    .type("jpg")
+    .send(bytes);
+});
+app.get('/api/artwork/:id', async (req,res) => {
+  if (!/^\d{1,12}$/.test(req.params.id)) return res.status(400).json({error:'Identifiant invalide.'});
+  const card = (await catalog.ids([Number(req.params.id)])).data[0];
+  if (!card) return res.status(404).json({error:'Carte inconnue.'});
+  const result = await alternativeArt.discover(card);
+  res.set('Cache-Control','no-store').json({...result, candidates:result.candidates.map(c=>({...c, url:`/api/artwork/${card.id}/${c.id}`}))});
+});
+app.get('/api/artwork/:id/:image', async (req,res) => {
+  if (!/^\d{1,12}$/.test(req.params.id) || !/^[a-f0-9]{64}$/.test(req.params.image)) return res.status(400).json({error:'Identifiant invalide.'});
+  const card = (await catalog.ids([Number(req.params.id)])).data[0];
+  if (!card) return res.status(404).json({error:'Carte inconnue.'});
+  const bytes = await alternativeArt.image(card,req.params.image);
+  res.set('Cache-Control','public, max-age=604800').type(bytes[0]===0xff?'jpg':'png').send(bytes);
+});
+app.use("/api", (_req, res) =>
+  res.status(404).json({ error: "Route inconnue." }),
+);
+if (process.argv.includes("--production")) {
+  app.use(express.static(path.join(root, "dist")));
+  app.get("/{*path}", (_req, res) =>
+    res.sendFile(path.join(root, "dist", "index.html")),
+  );
+} else {
+  const { createServer } = await import("vite");
+  const vite = await createServer({
+    root,
+    server: { middlewareMode: true, hmr: { port: 24678 } },
+    appType: "spa",
+  });
+  app.use(vite.middlewares);
+}
+app.use((error, _req, res, _next) => {
+  console.error(error.message);
+  res.status(error.status || 502).json({
+    error: error.message || "Le service est temporairement indisponible.",
+  });
+});
+const port = Number(process.env.PORT || 3000);
+app.listen(port, "127.0.0.1", (error) => {
+  // Express 5 sends bind failures to this callback too. Never report a
+  // successful startup when the port is occupied or access is denied.
+  if (error) {
+    console.error(
+      `Démarrage impossible sur le port ${port} : ${error.code || error.message}`,
+    );
+    process.exitCode = 1;
+    return;
+  }
+  console.log(`Atelier Proxy : http://localhost:${port}`);
+});

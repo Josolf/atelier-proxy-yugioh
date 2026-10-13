@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp} from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import {parseYugipedia,yugipediaFrench} from '../server/yugipedia-fr.mjs';
+import {createCatalog} from '../server/catalog.mjs';
+import {chooseTextSource} from '../src/card-language.mjs';
+import {refreshDeckTexts} from '../server/deck-refresh.mjs';
+const card={id:42,name:'English',name_en:'English',desc:'You can draw 1 card.',language:'en',frameType:'fusion',type:'Fusion Monster',atk:2200,def:1500,card_images:[{id:42}]};
+const html=(text='Matériaux<br>Piochez une carte.')=>`<table><tr><th>Password</th><td>00000042</td></tr><tr><th>French</th><td><span lang="fr">Nom français</span></td><td><span lang="fr">${text}</span></td></tr></table>`;
+test('Yugipedia: identity, French row, materials newline, complete Pendulum effects',()=>{
+  const parsed=parseYugipedia(html(),card);
+  assert.equal(parsed.name,'Nom français');assert.equal(parsed.desc,'Matériaux\nPiochez une carte.');
+  assert.throws(()=>parseYugipedia(html(),{...card,id:43}),/Identifiant/);
+  assert.throws(()=>parseYugipedia(html('You can draw 1 card.'),card),/incomplète/);
+  const pend={...card,frameType:'effect_pendulum'};
+  assert.throws(()=>parseYugipedia(html(),pend),/Pendule/);
+  const result=parseYugipedia(html('<dl><dt>Effet Pendule</dt><dd>Piochez une carte.</dd><dt>Effet de Monstre</dt><dd>Détruisez une carte.</dd></dl>'),pend);
+  assert.equal(result.pend_desc,'Piochez une carte.');assert.equal(result.monster_desc,'Détruisez une carte.');
+});
+test('Yugipedia: deduplication, persistent cache, outage keeps known text',async()=>{
+  const cache=await mkdtemp(path.join(os.tmpdir(),'wiki-fr-'));let calls=0;
+  const provider=yugipediaFrench(cache,async()=>{calls++;return {ok:true,json:async()=>({parse:{text:{'*':html()}}})};});
+  const values=await Promise.all([provider.resolve(card),provider.resolve(card)]);
+  assert.equal(calls,1);assert.deepEqual(values[0],values[1]);
+  const offline=yugipediaFrench(cache,async()=>{throw Error('offline');});
+  assert.equal((await offline.resolve(card,{force:true})).name,'Nom français');
+});
+test('Automatic selection prefers Yugipedia over community; manual source preserves geometry on refresh',async()=>{
+  const snapshot={version:3,updatedAt:Date.now(),english:[card],french:[],community:[{id:42,name:'Secours',desc:'Piochez deux cartes.',textSource:'Team13fr / IgnisMulti'}]};
+  const wikiText=parseYugipedia(html(),card);
+  const catalog=createCatalog({cache:'.',readSnapshot:async()=>snapshot,loadSources:async()=>snapshot,saveSnapshot:async()=>{},official:{entries:async()=>[],resolve:async()=>undefined,resetFailures(){}},wiki:{entries:async()=>[],resolve:async()=>wikiText}});
+  const fresh=(await catalog.ids([42])).data[0];assert.equal(fresh.textSource,'Yugipedia FR');assert.equal(fresh.atk,2200);
+  const options=await catalog.textSources(42);assert.equal(options.preferred,'Yugipedia FR');
+  const selected=chooseTextSource(fresh,options.sources.find(s=>s.key==='Team13fr / IgnisMulti'));
+  const entry={key:'a',card:selected,quantity:2,section:'side',artId:42,crop:{zoom:1.2,x:20,y:40}};
+  const result=await refreshDeckTexts([entry],catalog);
+  assert.equal(result.entries[0].card.name,'Secours');assert.equal(result.entries[0].quantity,2);assert.deepEqual(result.entries[0].crop,entry.crop);
+  const auto=await refreshDeckTexts([{...entry,card:{...selected,textChoice:'auto'}}],catalog);
+  assert.equal(auto.entries[0].card.name,'Nom français');
+});

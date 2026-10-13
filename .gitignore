@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.cache/
+.local/
+vendor/
+tmp/
+test-results/
+playwright-report/
+*.log
