@@ -26,6 +26,9 @@ test("Fond perdu : migration et réglages bornés, zéro conservé", () => {
     dpi: 350,
     duplex: false,
     flip: "long",
+    backOffsetX: 0,
+    backOffsetY: 0,
+    mark: "",
   });
   assert.equal(normalizePrintSettings({ bleed: 0 }).bleed, 0);
   assert.equal(normalizePrintSettings({ gap: 2, bleed: 1 }).gap, 3);

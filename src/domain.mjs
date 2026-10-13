@@ -23,7 +23,41 @@ export function normalizePrintSettings(settings = {}) {
     dpi: [350, 600, 1200].includes(settings.dpi) ? settings.dpi : 350,
     duplex: settings.duplex === true,
     flip: settings.flip === "short" ? "short" : "long",
+    // Printer duplex registration, in mm on the back page as seen on the back.
+    backOffsetX: backOffset(settings.backOffsetX),
+    backOffsetY: backOffset(settings.backOffsetY),
+    mark: normalizeMark(settings.mark),
   };
+}
+export const MAX_BACK_OFFSET_MM = 5;
+function backOffset(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 0;
+  return Math.round(Math.max(-MAX_BACK_OFFSET_MM, Math.min(MAX_BACK_OFFSET_MM, n)) * 10) / 10;
+}
+// Edition mark printed where real cards show their set code. Empty means the
+// automatic PROXY-FR / PROXY-EN according to the language of each card.
+export const MAX_MARK_LENGTH = 16;
+export function normalizeMark(value) {
+  return typeof value === "string"
+    ? value.replace(/[^\p{L}\p{N} ._\-/#*]/gu, "").trim().slice(0, MAX_MARK_LENGTH)
+    : "";
+}
+// "1-3, 5" -> sheets 0, 1, 2 and 4. Empty means every sheet (null).
+export function parseSheetRange(text, total) {
+  const value = String(text ?? "").trim();
+  if (!value) return null;
+  const sheets = new Set();
+  for (const part of value.split(/[,;]/).map((p) => p.trim()).filter(Boolean)) {
+    const match = part.match(/^(\d+)(?:\s*[-–à]\s*(\d+))?$/);
+    if (!match) throw new Error(`Planches invalides : « ${part} ». Exemple : 1-3, 5.`);
+    const from = Number(match[1]),
+      to = Number(match[2] ?? match[1]);
+    if (from < 1 || to < from || to > total)
+      throw new Error(`Choisissez des planches entre 1 et ${total}.`);
+    for (let n = from; n <= to; n++) sheets.add(n - 1);
+  }
+  return sheets;
 }
 // All consumers share this imposition. Bleed never changes the trim rectangles.
 // Short-edge duplex rotates the back 180 degrees so a cut card has the same
@@ -48,8 +82,8 @@ export function printPages(entries, options = {}) {
           entry,
           rect: {
             ...rect,
-            x: settings.flip === "long" ? 210 - rect.x - rect.width : rect.x,
-            y: settings.flip === "short" ? 297 - rect.y - rect.height : rect.y,
+            x: (settings.flip === "long" ? 210 - rect.x - rect.width : rect.x) + settings.backOffsetX,
+            y: (settings.flip === "short" ? 297 - rect.y - rect.height : rect.y) + settings.backOffsetY,
           },
         })),
       });
@@ -344,19 +378,28 @@ export function defaultCrop(entry) {
     y: !entry.customArt && entry.card.frameType?.includes("pendulum") ? 0 : 50,
   };
 }
+// Optional section headings ("Main Deck", "Extra Deck (15)", "#side", "!side")
+// place the following lines in that section, as exported by "Exporter la liste".
+const SECTION_HEADING = /^(?:[#!]\s*)?(main|extra|side)(?:\s*deck)?\s*(?:\(\s*\d+\s*\)|:)?\s*$/i;
 export function parseDeckText(text) {
+  let section;
   return text
     .split(/\n|\s+\/\s+/)
     .map((s) => s.trim())
     .filter(Boolean)
-    .map((line) => {
+    .flatMap((line) => {
+      const heading = line.match(SECTION_HEADING);
+      if (heading) {
+        section = heading[1].toLowerCase();
+        return [];
+      }
       const match = line.match(
         /^(?:(\d+)\s*[x×]?\s+|(?:(\d+)\s*[x×]\s*))(.+)$/i,
       );
       const quantity = match ? Number(match[1] || match[2]) : 1;
       if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_COPIES)
         throw new Error(`Quantité invalide : « ${line} » (1 à ${MAX_COPIES}).`);
-      return { name: match ? match[3].trim() : line, quantity };
+      return [{ name: match ? match[3].trim() : line, quantity, ...(section ? { section } : {}) }];
     });
 }
 export function layout(gap = 3) {
