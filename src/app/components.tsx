@@ -7,11 +7,14 @@ export function Dialog({
   children,
   onClose,
   wide = false,
+  full = false,
 }: {
   title: string;
   children: React.ReactNode;
   onClose: () => void;
   wide?: boolean;
+  // Full-window workspace (deck browser, deck test).
+  full?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = React.useId();
@@ -20,7 +23,7 @@ export function Dialog({
   }, []);
   return (
     <dialog
-      className={wide ? "dialog wide" : "dialog"}
+      className={full ? "dialog full" : wide ? "dialog wide" : "dialog"}
       ref={ref}
       aria-labelledby={titleId}
       onCancel={onClose}

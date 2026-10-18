@@ -1,10 +1,10 @@
 import React from "react";
-import { Plus, Search } from "lucide-react";
+import { Compass, Plus, Search } from "lucide-react";
 
 // Empty-deck welcome. The compact variant sits above the drop sections, so a
 // new deck still offers the discovery deck without leaving the Cards view.
-export function DeckWelcome({ busy, hydrated, onSearch, onExample, compact = false }: {
-  busy: string; hydrated: boolean; onSearch: () => void; onExample: () => void; compact?: boolean;
+export function DeckWelcome({ busy, hydrated, onSearch, onExample, onBrowse, compact = false }: {
+  busy: string; hydrated: boolean; onSearch: () => void; onExample: () => void; onBrowse: () => void; compact?: boolean;
 }) {
   if (compact)
     return (
@@ -17,6 +17,10 @@ export function DeckWelcome({ busy, hydrated, onSearch, onExample, compact = fal
           <button className="button primary" disabled={!!busy || !hydrated} onClick={onSearch}>
             <Search size={16} />
             Rechercher ma première carte
+          </button>
+          <button className="button secondary" disabled={!!busy || !hydrated} onClick={onBrowse}>
+            <Compass size={16} />
+            Explorer les decks
           </button>
           <button className="text-button sample-button" disabled={!!busy || !hydrated} onClick={onExample}>
             Essayer avec un deck découverte

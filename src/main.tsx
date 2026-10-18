@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { X, Download, Layers3, LayoutGrid, Check, LoaderCircle, Trash2, FolderOpen, CircleHelp, RotateCcw, Power, BarChart3, FileText } from "lucide-react";
+import { X, Download, Layers3, LayoutGrid, Check, LoaderCircle, Trash2, FolderOpen, CircleHelp, RotateCcw, Power, BarChart3, FileText, Compass } from "lucide-react";
 import JSZip from "jszip";
 import { normalize, parseSheetRange, parseDeckText, printPages, CARD_BACK_KEY, expandDeck, MAX_DECK_SIZE, cardFields } from "./domain.mjs";
 import { renderCard, renderKey, loadCardBack, type Entry, type CardData, type Rendered } from "./render";
@@ -40,6 +40,8 @@ import { DeckWelcome } from "./app/panels/DeckWelcome";
 import { StatsView } from "./app/panels/StatsView";
 import { BanlistPanel } from "./app/panels/BanlistPanel";
 import { AnnouncedDialog } from "./app/dialogs/AnnouncedDialog";
+import { DeckBrowser } from "./app/browser/DeckBrowser";
+import type { FoundDeck } from "./app/useDeckBrowser";
 import "./style.css";
 
 const sampleIds = [
@@ -179,7 +181,7 @@ function App() {
     [error, setError] = useState(""),
     [editor, setEditor] = useState<Entry>(),
     [dialog, setDialog] = useState<
-      "import" | "help" | "clear" | "library" | "transfer" | "quit" | "list" | "announced" | null
+      "import" | "help" | "clear" | "library" | "transfer" | "quit" | "list" | "announced" | "browser" | null
     >(null),
     [importText, setImportText] = useState(""),
     [importErrors, setImportErrors] = useState<string[]>([]);
@@ -714,6 +716,32 @@ function App() {
       setMessage(`${created.length} deck(s) importé(s) dans la bibliothèque.`);
     }catch(e:any){setTransferError(e.message);}finally{setBusy('');}
   }
+  // Deck browser: resolve the found lists in French, then add a new library deck.
+  const [browserError, setBrowserError] = useState("");
+  async function importFoundDeck(found: FoundDeck, sections: string[], missingLanguage: string) {
+    setBusy("Import du deck…");
+    setBrowserError("");
+    try {
+      const payload: any = { name: [found.name, found.author].filter(Boolean).join(" · ").slice(0, 80), missingLanguage };
+      for (const s of SECTIONS) payload[s] = sections.includes(s) ? found.sections[s as "main"] : [];
+      const body = await post("/api/deck-resolve", payload);
+      const [value] = [validateWorkspace({ ...body, settings, entries: body.entries.map((e: any) => ({ ...e, key: crypto.randomUUID() })) })];
+      await persistCurrent();
+      const created = await importDecks([value]);
+      activateDeck(created[0]);
+      setDialog(null);
+      setView("cards");
+      setMessage(`« ${value.name} » importé depuis ${found.source === "mdm" ? "Master Duel Meta" : "YGOPRODeck"}.`);
+    } catch (e: any) {
+      setBrowserError(
+        /français/.test(e.message) && missingLanguage === "fr"
+          ? e.message + " Choisissez « Anglais original » pour ces cartes, puis réessayez."
+          : e.message,
+      );
+    } finally {
+      setBusy("");
+    }
+  }
   async function reloadDeckTexts() {
     if(busy||!entries.length)return;
     setBusy('Actualisation des sources et des textes du deck…');setError('');
@@ -965,6 +993,10 @@ function App() {
           </span>
         </a>
         <div className="top-actions">
+          <button className="button secondary" aria-label="Explorer les decks" disabled={!hydrated || !!busy} onClick={() => setDialog("browser")}>
+            <Compass size={17} />
+            <span>Explorer les decks</span>
+          </button>
           <div className="split-button">
             <button
               className="button secondary"
@@ -1097,9 +1129,9 @@ function App() {
             </div>
           )}
           {!entries.length && view !== 'cards' ? (
-            <DeckWelcome busy={busy} hydrated={hydrated} onSearch={startFirstSearch} onExample={example} />
+            <DeckWelcome busy={busy} hydrated={hydrated} onSearch={startFirstSearch} onExample={example} onBrowse={() => setDialog("browser")} />
           ) : view === "cards" ? (<>
-            {!entries.length && <DeckWelcome compact busy={busy} hydrated={hydrated} onSearch={startFirstSearch} onExample={example} />}
+            {!entries.length && <DeckWelcome compact busy={busy} hydrated={hydrated} onSearch={startFirstSearch} onExample={example} onBrowse={() => setDialog("browser")} />}
             <DeckSections dropSection={dropSection} setDropSection={setDropSection} dragging={dragging} busy={busy} dropCard={dropCard} entries={entries} latestPicture={latestPicture} restrictionWarnings={restrictionWarnings} startDrag={startDrag} finishDrag={finishDrag} setEditor={setEditor} banlist={shownBanlist} banChanges={banChanges} quantity={quantity} removeEntry={removeEntry} deckView={deckView} setDeckView={setDeckView} setRenderRevision={setRenderRevision} searchInput={searchInput} q={cardSearch.q} search={search} /></>
           ) : view === "stats" ? (
             <StatsView entries={entries} />
@@ -1152,6 +1184,7 @@ function App() {
       {dialog === "list" && <ExportListDialog name={name} entries={selectedEntries(entries, exportSelections[deckId])} selectionActive={exportSelections[deckId] != null} onClose={() => setDialog(null)} />}
       {comparison && <CompareDialog a={comparison[0]} b={comparison[1]} onClose={() => setComparison(null)} />}
       {dialog === "announced" && <AnnouncedDialog entries={entries} banlist={banlist} anticipated={anticipated} setAnticipated={setAnticipated} onClose={() => setDialog(null)} />}
+      {dialog === "browser" && <DeckBrowser hasNextList={!!projected} busy={busy} error={browserError} onImport={importFoundDeck} onClose={() => { setDialog(null); setBrowserError(""); }} />}
       {dialog === "quit" && <QuitDialog busy={busy} onClose={() => setDialog(null)} onQuit={quit} />}
     </div>
   );

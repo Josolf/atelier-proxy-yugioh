@@ -15,6 +15,8 @@ import { createBanlist } from './banlist.mjs';
 import { codeFingerprint, idleShutdown } from './lifecycle.mjs';
 import { normalizeFilters, hasFilters } from './catalog-merge.mjs';
 import { preferencesStore } from './preferences.mjs';
+import { createDeckSearch } from './deck-search.mjs';
+import { projectedBanlist } from '../src/deck-restrictions.mjs';
 import { deckBackups, cacheCleanup, markUsed } from './maintenance.mjs';
 import { spawn } from 'node:child_process';
 
@@ -143,6 +145,23 @@ app.get("/print/:id", (req, res) => {
   res.set("Cache-Control", "no-store").type("html").send(job.html);
 });
 const catalog = createCatalog({ cache });
+const deckSearch = createDeckSearch({
+  cache,
+  catalog,
+  banlist: () => banlist.get(),
+  // "next": official upcoming list, or the announced changes noted by the user.
+  projected: async () => {
+    const current = await banlist.get();
+    return projectedBanlist(current, (await preferences.read()).anticipated) || current;
+  },
+});
+app.get("/api/deck-search", async (req, res) => {
+  const cursor = Math.max(0, Math.min(5000, Math.trunc(Number(req.query.cursor) || 0)));
+  res.set("Cache-Control", "no-store").json(await deckSearch.search(String(req.query.source || ""), req.query, cursor));
+});
+app.get("/api/archetypes", async (req, res) =>
+  res.set("Cache-Control", "no-store").json(await deckSearch.archetypes(String(req.query.q || "").slice(0, 60))),
+);
 async function atomicWrite(file, bytes) {
   const temp = `${file}.${crypto.randomUUID()}.tmp`;
   await writeFile(temp, bytes);
@@ -191,6 +210,10 @@ app.get("/api/cards", async (req, res) => {
     return res.json({ data: [], total: 0, catalog: catalog.status() });
   const offset = Math.max(0, Math.trunc(Number(req.query.offset) || 0));
   res.json(await catalog.search(query, offset, filters));
+});
+app.get("/api/card-names", async (req, res) => {
+  const ids = String(req.query.ids || "").split(",").slice(0, 300).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
+  res.set("Cache-Control", "no-store").json(await catalog.names(ids));
 });
 app.get('/api/text-sources/:id',async(req,res)=>{
   const id=Number(req.params.id);

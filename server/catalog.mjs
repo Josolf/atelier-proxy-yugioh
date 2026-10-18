@@ -173,6 +173,15 @@ export function createCatalog({
       sources.push({key:'YGOPRODeck EN',...card.englishText});
       return {sources,preferred:sources[0].key};
     },
+    // Display names only, for any password (main, artwork or pre-release ID):
+    // no official-text lookup, so a whole deck list answers instantly.
+    async names(ids) {
+      await get();
+      return ids.flatMap((id) => {
+        const card = byId.get(id);
+        return card ? [{ id, cardId: card.id, name: card.name, name_en: card.name_en, frameType: card.frameType, konami_id: card.konami_id }] : [];
+      });
+    },
     async ids(ids, {retryFrench = false} = {}) {
       await get();
       const found = await resolveMany(

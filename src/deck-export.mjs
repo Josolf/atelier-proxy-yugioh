@@ -50,3 +50,7 @@ function base64Ids(ids) {
 export function deckToYdke(entries) {
   return `ydke://${SECTIONS.map((s) => base64Ids(passwords(entries, s))).join("!")}!`;
 }
+// Same link from raw password lists (decks found by the deck browser).
+export function sectionsToYdke(sections) {
+  return `ydke://${SECTIONS.map((s) => base64Ids(sections[s] || [])).join("!")}!`;
+}
