@@ -242,7 +242,7 @@ export function DeckTest({ entries, images, onClose }: { entries: Entry[]; image
       if (where.zone !== "gy") actions.push([E.onField(s, card.uid) ? "Détruire / envoyer au Cimetière" : "Envoyer au Cimetière", to({ zone: "gy" }, "envoyé")]);
       if (where.zone !== "banished") actions.push(["Bannir", to({ zone: "banished" }, "banni")], ["Bannir face verso", to({ zone: "banished", faceUp: false }, "banni face verso")]);
       if (E.onField(s, card.uid) || ["gy", "banished"].includes(where.zone)) {
-        if (!card.extra && where.zone !== "hand") actions.push(["Renvoyer en main", to({ zone: "hand" }, "renvoyé")]);
+        if (!card.extra) actions.push(["Renvoyer en main", to({ zone: "hand" }, "renvoyé")]);
         actions.push([card.extra ? "Renvoyer dans l’Extra Deck" : "Renvoyer dans le Deck (mélangé)", to(card.extra ? { zone: "extra" } : { zone: "deck", at: "shuffle" }, "renvoyé")]);
         if (!card.extra) actions.push(["Remettre sur le Deck", to({ zone: "deck", at: "top" }, "remis")]);
       }
