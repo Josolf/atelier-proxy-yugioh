@@ -4,6 +4,7 @@ import { deckToText, deckToYdk, deckToYdke } from "../../deck-export.mjs";
 import type { Entry } from "../../render";
 import { Dialog } from "../components";
 import { download, fileName } from "../api";
+import { QrCode } from "../QrCode";
 
 async function copy(text: string) {
   try {
@@ -59,6 +60,13 @@ export function ExportListDialog({ name, entries, selectionActive, onClose }: { 
             {copied === "ydke" ? "Lien copié" : "Copier le lien ydke://"}
           </button>
         </div>
+        <details className="export-qr">
+          <summary>QR code du lien ydke://</summary>
+          <div>
+            <QrCode value={deckToYdke(entries)} label="QR code du lien ydke:// du deck" size={240} />
+            <p className="fine">Scannez-le avec un téléphone pour récupérer le lien ydke:// et l’ouvrir ou le coller dans une autre application de duel.</p>
+          </div>
+        </details>
         <p className="fine">
           Les fichiers .ydk et les liens ydke:// conservent l’illustration choisie lorsqu’elle a un numéro officiel. Les images personnelles et les recadrages restent dans le partage .atelier.zip.
         </p>

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { X, Download, Layers3, LayoutGrid, Check, LoaderCircle, Trash2, FolderOpen, CircleHelp, RotateCcw, Power, BarChart3, FileText, Compass, Gamepad2 } from "lucide-react";
+import { X, Download, Layers3, LayoutGrid, Check, LoaderCircle, Trash2, FolderOpen, CircleHelp, RotateCcw, Power, BarChart3, FileText, Compass, Gamepad2, Smartphone } from "lucide-react";
 import JSZip from "jszip";
 import { normalize, parseSheetRange, parseDeckText, printPages, CARD_BACK_KEY, expandDeck, MAX_DECK_SIZE, cardFields, layout, CARD_CORNER_RADIUS_MM } from "./domain.mjs";
 import { cutSvg, cutDxf, cricutFileName, machineGuide } from "./cut-files.mjs";
@@ -44,6 +44,8 @@ import { AnnouncedDialog } from "./app/dialogs/AnnouncedDialog";
 import { DeckBrowser } from "./app/browser/DeckBrowser";
 import { DeckTest } from "./app/test/DeckTest";
 import { CutDialog } from "./app/dialogs/CutDialog";
+import { LanDialog } from "./app/dialogs/LanDialog";
+import { TableApp } from "./app/table/TableApp";
 import type { FoundDeck } from "./app/useDeckBrowser";
 import "./style.css";
 
@@ -184,7 +186,7 @@ function App() {
     [error, setError] = useState(""),
     [editor, setEditor] = useState<Entry>(),
     [dialog, setDialog] = useState<
-      "import" | "help" | "clear" | "library" | "transfer" | "quit" | "list" | "announced" | "browser" | "test" | "cut" | null
+      "import" | "help" | "clear" | "library" | "transfer" | "quit" | "list" | "announced" | "browser" | "test" | "cut" | "lan" | null
     >(null),
     [importText, setImportText] = useState(""),
     [importErrors, setImportErrors] = useState<string[]>([]);
@@ -1091,6 +1093,9 @@ function App() {
             <CircleHelp size={17} />
             <span>Guide d’impression</span>
           </button>
+          <button className="icon-button" title="Accès depuis le téléphone (Wi-Fi)" aria-label="Accès depuis le téléphone" onClick={() => setDialog("lan")}>
+            <Smartphone size={18} />
+          </button>
           <ThemeToggle />
           <button className="icon-button" title="Quitter Atelier Proxy" aria-label="Quitter Atelier Proxy" disabled={!!busy} onClick={() => setDialog("quit")}>
             <Power size={18} />
@@ -1136,6 +1141,15 @@ function App() {
                 onClick={() => shareDecks()}
               >
                 <Download size={18} />
+              </button>
+              <button
+                className="icon-button"
+                title="Ouvrir ce deck sur le téléphone (QR code)"
+                aria-label="Ouvrir ce deck sur le téléphone"
+                disabled={!entries.length || !!busy}
+                onClick={() => setDialog("lan")}
+              >
+                <Smartphone size={18} />
               </button>
               <button
                 className="icon-button"
@@ -1267,8 +1281,10 @@ function App() {
       {dialog === "browser" && <DeckBrowser hasNextList={!!projected} busy={busy} error={browserError} onImport={importFoundDeck} onClose={() => { setDialog(null); setBrowserError(""); }} />}
       {dialog === "test" && <DeckTest entries={entries} images={Object.fromEntries(entries.map((e) => [e.key, latestPicture(e)?.result?.url]))} onClose={() => setDialog(null)} />}
       {dialog === "cut" && <CutDialog busy={busy} cards={printableEntries(selectedEntries(entries, exportSelections[deckId])).reduce((n, e) => n + e.quantity, 0)} sheets={sheetTotal} onExport={exportCutFiles} onClose={() => setDialog(null)} />}
+      {dialog === "lan" && <LanDialog deckId={deckId} deckName={name} onClose={() => setDialog(null)} />}
       {dialog === "quit" && <QuitDialog busy={busy} onClose={() => setDialog(null)} onQuit={quit} />}
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+// The phone view ("À la table") is served on the same bundle under /table.
+createRoot(document.getElementById("root")!).render(location.pathname.startsWith("/table") ? <TableApp /> : <App />);

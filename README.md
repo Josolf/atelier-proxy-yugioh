@@ -217,6 +217,67 @@ Limites : 100 decks par partage, fichier de 50 Mo maximum, données décompress�
 de 100 Mo maximum (dont 10 Mo de manifeste JSON), image personnelle de 10 Mo maximum.
 Documentation de partage Nexus : https://duelingnexus.com/blog/yugioh-deck-builder/.
 
+### Explorer les decks
+
+Le bouton **Explorer les decks** (barre du haut, ou accueil d'un deck vide) recherche dans
+**YGOPRODeck** (tournois TCG et OCG, méta, Master Duel, Genesys, casual, anime, Goat, Edison…)
+et **Master Duel Meta** (classé et tournois). Dueling Nexus n'a pas de recherche publique :
+ses decks s'importent par lien.
+
+- La barre de recherche propose, pendant la frappe, des **cartes** (nom FR ou EN), des
+  **archétypes** (retrouvés aussi par un nom de carte français, ex. « Angetélité » → Angelechy),
+  un **nom de deck** ou un **auteur**. Chaque choix devient une étiquette ; une carte peut être
+  **exclue** (« exclure »). Plusieurs cartes = decks qui les contiennent toutes.
+- Filtres : type de deck, sources, **banlist** (conforme à la liste en vigueur ou à la prochaine
+  liste, y compris vos changements annoncés), période ; tri par date de publication, mise à
+  jour, ancienneté ou consultations. Chaque critère est vérifié sur la liste complète du deck.
+- Les deux sources sont chargées page par page et fusionnées dans l'ordre choisi ; la liste se
+  complète au défilement. YGOPRODeck ne donne que des dates relatives (« il y a 3 jours »).
+- Les decks Master Duel suivent la banlist du jeu Master Duel : ils ne sont pas jugés sur la
+  liste TCG et sont exclus du filtre banlist.
+- Le détail d'un deck montre ses cartes en français, les cartes au-dessus de leur limite, un
+  lien `ydke://` et **Importer comme nouveau deck** (sections au choix).
+
+### Tester le deck
+
+**Tester le deck** (au-dessus des cartes) ouvre un plateau solo conforme à la Master Rule :
+5 Zones Monstre, 2 Zones Monstre Extra, 5 Zones Magie & Piège (Zones Pendule aux extrémités),
+Zone Terrain, Cimetière, bannies, Deck et Extra Deck. Main de 5 cartes ; pas de pioche au premier
+tour pour le joueur qui commence ; une Invocation Normale par tour (signalée) ; Invocation par
+Sacrifice selon le Niveau (1 sacrifice au Niveau 5-6, 2 au Niveau 7+, option « effet »).
+Règles appliquées d'elles-mêmes : monstre Pendule quittant le terrain → Extra Deck face recto,
+monstre de l'Extra Deck renvoyé en main → Extra Deck, matériels Xyz au Cimetière avec leur
+monstre, Jeton qui disparaît en quittant le terrain, nouvelle Magie de Terrain qui remplace
+l'ancienne. Glisser une carte de la main vers une zone propose Invoquer / Poser / Invoquer
+Spécialement ou Activer / Poser ; un clic affiche la carte et ses actions possibles.
+Tours et phases, Annuler (Ctrl+Z), LP des deux joueurs, attaque directe en Combat, dé, pièce,
+compteurs, jetons, consultation du Deck, du Cimetière, des bannies et de l'Extra Deck, journal.
+Les cartes désactivées et le Side Deck ne sont pas joués.
+
+### Accès depuis le téléphone
+
+L'icône téléphone (barre du haut, ou près du nom du deck) active un accès **en lecture seule**
+depuis un téléphone connecté au même Wi-Fi : scannez le QR code (connexion automatique, 12 h) ou
+saisissez l'adresse et le code à 6 chiffres. La vue **À la table** montre les decks, les cartes
+par section avec recherche, chaque carte en français (rendu et texte) et une main de départ à
+piocher. Rien ne peut être modifié depuis le téléphone. L'accès est désactivé par défaut et
+s'arrête quand vous le désactivez ou quittez l'application. Windows peut demander d'autoriser
+Node.js : acceptez pour les réseaux privés uniquement. Port 3080 (ou suivant libre).
+L'export de liste propose aussi un **QR code du lien `ydke://`**.
+
+### Machines de découpe
+
+**Fichiers pour machine de découpe…** (panneau d'impression) produit un ZIP adapté à la machine,
+avec un guide `LISEZ-MOI.txt` :
+- **Silhouette** : PDF avec repères d'enregistrement Type 1 (épaisseur 0,5 mm, longueur 15 mm,
+  marge 5 mm), tracés **DXF** (Silhouette Studio Basic) et **SVG**, à la position exacte des cartes.
+- **Brother ScanNCut** : PDF des planches et SVG pour CanvasWorkspace (numérisation de la feuille).
+- **Cricut** : une image PNG par carte, coins arrondis R1 transparents, quantité dans le nom
+  (Imprimer puis découper, 5,9 × 8,6 cm).
+- **Autre** : PDF, SVG et DXF en millimètres.
+Ces planches n'ont ni repères de coupe, ni pied de page, ni recto-verso ; la sélection d'export,
+les planches choisies, la résolution et le fond perdu s'appliquent. Testez une première planche.
+
 ## Impression
 
 ### Indicateurs de banlist (interface uniquement)

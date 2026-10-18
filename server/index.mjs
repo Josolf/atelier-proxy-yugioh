@@ -16,6 +16,7 @@ import { codeFingerprint, idleShutdown } from './lifecycle.mjs';
 import { normalizeFilters, hasFilters } from './catalog-merge.mjs';
 import { preferencesStore } from './preferences.mjs';
 import { createDeckSearch } from './deck-search.mjs';
+import { lanAccess } from './lan.mjs';
 import { projectedBanlist } from '../src/deck-restrictions.mjs';
 import { deckBackups, cacheCleanup, markUsed } from './maintenance.mjs';
 import { spawn } from 'node:child_process';
@@ -33,7 +34,14 @@ const idle = production && process.env.ATELIER_NO_IDLE_EXIT !== "1"
   : null;
 const app = express();
 app.disable("x-powered-by");
+const lan = lanAccess({ app });
+app.use(lan.middleware);
 app.use((req, res, next) => {
+  // Phone requests were authenticated and restricted by the LAN middleware.
+  if (req.lan) {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    return next();
+  }
   const hostname = (req.headers.host || "").split(":")[0];
   if (!["localhost", "127.0.0.1", "["].includes(hostname))
     return res.status(403).json({ error: "Accès local uniquement." });
@@ -78,6 +86,9 @@ app.get("/api/preferences", async (_req, res) => res.set("Cache-Control", "no-st
 app.put("/api/preferences", async (req, res) => res.json(await preferences.update(req.body)));
 // ATELIER_TEST_LEGACY simulates a pre-update server for desktop/test-launcher.ps1.
 const legacy = process.env.ATELIER_TEST_LEGACY === "1";
+// Phone access: started and stopped from the PC only (local requests).
+app.get("/api/lan", (_req, res) => res.set("Cache-Control", "no-store").json(lan.status()));
+app.post("/api/lan", async (req, res) => res.json(req.body.enabled ? await lan.start() : await lan.stop()));
 app.post("/api/shutdown", (_req, res, next) => {
   if (legacy) return next();
   res.json({ stopping: true });

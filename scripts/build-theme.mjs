@@ -9,7 +9,7 @@ const FILE = new URL("../src/style.css", import.meta.url);
 const START = "/* @generated theme: start */";
 const END = "/* @generated theme: end */";
 // Real paper and the deck-test playmat keep their colours in both themes.
-const PAPER = /\.paper\b|\.paper-|\.empty-sheet|\.card-visual|\.card-placeholder|\.test-(board|zone|card|pile|lp|hand|token|badge)/;
+const PAPER = /\.paper\b|\.paper-|\.empty-sheet|\.card-visual|\.card-placeholder|\.test-(board|zone|card|pile|lp|hand|token|badge)|\.qr-code/;
 const COLOR = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|\b(?:white|black)\b/g;
 
 const toLinear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
