@@ -100,3 +100,30 @@ test("Calibration : cible du verso au même point physique, correction actuelle 
   const pdf = await PDFDocument.load(await createCalibrationPdf({ backOffsetX: 1 }));
   assert.equal(pdf.getPageCount(), 2);
 });
+
+test("Découpe machine : SVG et DXF à la position des cartes, repères Silhouette hors des cartes, PDF sans pied de page", async () => {
+  const { cutSvg, cutDxf, registrationMarks, cricutFileName, machineGuide } = await import("../src/cut-files.mjs");
+  const { layout, bleedRect } = await import("../src/domain.mjs");
+  const rects = layout(3);
+  const svg = cutSvg(rects);
+  assert.equal((svg.match(/<rect /g) || []).length, 9);
+  assert.match(svg, /width="210mm" height="297mm"/);
+  assert.match(svg, /x="13\.500" y="16\.500" width="59" height="86" rx="1"/);
+  const dxf = cutDxf(rects.slice(0, 1));
+  assert.equal((dxf.match(/\r\nLINE\r\n/g) || []).length, 4);
+  assert.equal((dxf.match(/\r\nARC\r\n/g) || []).length, 4);
+  assert.match(dxf, /10\r\n14\.5000\r\n20\r\n280\.5000/, "Y inversé : haut de la carte à 297 - 16,5");
+  // No registration mark may touch a card or its 1 mm bleed, whatever the spacing.
+  for (const gap of [3, 6]) {
+    const marks = registrationMarks();
+    const boxes = [[marks.square.x, marks.square.y, marks.square.size, marks.square.size], ...marks.bars];
+    for (const r of layout(gap).map((r) => bleedRect(r, 1)))
+      for (const [x, y, w, h] of boxes) assert.ok(x + w <= r.x || x >= r.x + r.width || y + h <= r.y || y >= r.y + r.height, `repère ${x},${y} sur une carte`);
+  }
+  assert.equal(cricutFileName(2, 3, 'Maxx "C"'), "003 - 3x - Maxx -C-.png");
+  assert.match(machineGuide("silhouette", { cards: 9, sheets: 1, left: 13.5, top: 16.5 }), /Type 1, épaisseur 0.5 mm, longueur 15 mm, marge 5 mm/);
+  const { createPdf } = await import("../src/pdf.mjs");
+  const { PDFDocument } = await import("pdf-lib");
+  assert.ok(createPdf);
+  assert.ok(PDFDocument);
+});

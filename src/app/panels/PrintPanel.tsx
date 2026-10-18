@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Printer, Download, SlidersHorizontal } from "lucide-react";
+import { Printer, Download, SlidersHorizontal, Scissors } from "lucide-react";
 import { normalizePrintSettings } from "../../domain.mjs";
 
 import { selectedEntries, printableEntries } from "../../export-selection.mjs";
@@ -8,7 +8,7 @@ import { OptionHelp } from "../components";
 
 import type { Settings } from "../types";
 
-export function PrintPanel({ onCalibration, sheetRange, setSheetRange, sheetTotal, sheetRangeError, settings, setSettings, busy, setPage, entries, exportSelections, deckId, editExportSelection, readyCount, canExport, print, exportZip, printUrl, setDialog }: any) {
+export function PrintPanel({ onCutFiles, onCalibration, sheetRange, setSheetRange, sheetTotal, sheetRangeError, settings, setSettings, busy, setPage, entries, exportSelections, deckId, editExportSelection, readyCount, canExport, print, exportZip, printUrl, setDialog }: any) {
   // The marking is applied on blur: every keystroke would recompose all cards.
   const [markDraft, setMarkDraft] = useState(settings.mark);
   useEffect(() => setMarkDraft(settings.mark), [settings.mark]);
@@ -254,6 +254,10 @@ export function PrintPanel({ onCalibration, sheetRange, setSheetRange, sheetTota
           >
             <Download size={17} />
             Enregistrer le ZIP…
+          </button>
+          <button className="button secondary export-button" disabled={!!busy || !printableEntries(selectedEntries(entries, exportSelections[deckId])).length || !!sheetRangeError} onClick={onCutFiles}>
+            <Scissors size={17} />
+            Fichiers pour machine de découpe…
           </button>
           <p className="export-caption">
             Un PDF complet + les planches séparées.

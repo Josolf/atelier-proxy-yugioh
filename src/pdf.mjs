@@ -21,6 +21,7 @@ import {
   normalizePrintSettings,
 } from "./domain.mjs";
 import { embedCardImage } from './pdf-images.mjs';
+import { registrationMarks } from './cut-files.mjs';
 import {printableEntries} from './export-selection.mjs';
 const mm = (n) => (n * 72) / 25.4;
 export async function createPdf(entries, images, options = {}, onlyPage, shared) {
@@ -147,6 +148,16 @@ export async function createPdf(entries, images, options = {}, onlyPage, shared)
         thickness: mm(0.15),
         color: rgb(0.42, 0.46, 0.5),
       });
+    // Cutting machines: their registration marks only, nothing else near the edges.
+    if (options.machine) {
+      if (options.registration && plan.side === "front") {
+        const marks = registrationMarks();
+        const box = (x, y, w, h) => page.drawRectangle({ x: mm(x), y: mm(297 - y - h), width: mm(w), height: mm(h), color: rgb(0, 0, 0) });
+        box(marks.square.x, marks.square.y, marks.square.size, marks.square.size);
+        for (const [x, y, w, h] of marks.bars) box(x, y, w, h);
+      }
+      continue;
+    }
     page.drawText(
       `Atelier Proxy | 59 x 86 mm | 100 % | ${plan.sheet + 1 + (options.sheetOffset || 0)}/${options.totalSheets || total}${settings.duplex ? (plan.side === "back" ? " Verso" : " Recto") : ""}`,
       { x: mm(13.5), y: mm(7), size: 6, font, color: rgb(0.4, 0.44, 0.48) },

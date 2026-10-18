@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { X, Download, Layers3, LayoutGrid, Check, LoaderCircle, Trash2, FolderOpen, CircleHelp, RotateCcw, Power, BarChart3, FileText, Compass, Gamepad2 } from "lucide-react";
 import JSZip from "jszip";
-import { normalize, parseSheetRange, parseDeckText, printPages, CARD_BACK_KEY, expandDeck, MAX_DECK_SIZE, cardFields } from "./domain.mjs";
+import { normalize, parseSheetRange, parseDeckText, printPages, CARD_BACK_KEY, expandDeck, MAX_DECK_SIZE, cardFields, layout, CARD_CORNER_RADIUS_MM } from "./domain.mjs";
+import { cutSvg, cutDxf, cricutFileName, machineGuide } from "./cut-files.mjs";
 import { renderCard, renderKey, loadCardBack, type Entry, type CardData, type Rendered } from "./render";
 import { createPdf } from "./pdf.mjs";
 import { createCalibrationPdf } from "./calibration.mjs";
@@ -42,6 +43,7 @@ import { BanlistPanel } from "./app/panels/BanlistPanel";
 import { AnnouncedDialog } from "./app/dialogs/AnnouncedDialog";
 import { DeckBrowser } from "./app/browser/DeckBrowser";
 import { DeckTest } from "./app/test/DeckTest";
+import { CutDialog } from "./app/dialogs/CutDialog";
 import type { FoundDeck } from "./app/useDeckBrowser";
 import "./style.css";
 
@@ -182,7 +184,7 @@ function App() {
     [error, setError] = useState(""),
     [editor, setEditor] = useState<Entry>(),
     [dialog, setDialog] = useState<
-      "import" | "help" | "clear" | "library" | "transfer" | "quit" | "list" | "announced" | "browser" | "test" | null
+      "import" | "help" | "clear" | "library" | "transfer" | "quit" | "list" | "announced" | "browser" | "test" | "cut" | null
     >(null),
     [importText, setImportText] = useState(""),
     [importErrors, setImportErrors] = useState<string[]>([]);
@@ -826,6 +828,77 @@ function App() {
       setError(e.message);
     }
   }
+  // Cutting machines: plain sheets (or registration marks), cut paths, or one PNG per card.
+  async function exportCutFiles(machine: string) {
+    const snapshot = printableEntries(selectedEntries(entries, exportSelections[deckId]));
+    if (!snapshot.length) return setError("Aucune carte sélectionnée pour cet export.");
+    let handle: any;
+    try {
+      if ("showSaveFilePicker" in window)
+        handle = await (window as any).showSaveFilePicker({ suggestedName: `${fileName(name)}-${machine}.zip`, types: [{ description: "Fichiers de découpe", accept: { "application/zip": [".zip"] } }] });
+    } catch (e: any) {
+      if (e.name !== "AbortError") setError("Le dossier de destination n’a pas pu être ouvert.");
+      return;
+    }
+    setBusy("Préparation des fichiers de découpe…");
+    setError("");
+    try {
+      const sheets = parseSheetRange(sheetRange, sheetsOf(snapshot));
+      const cut = { ...settings, marks: false, trimHints: false, stripLines: false, duplex: false };
+      const chosen = onSheets(snapshot, sheets);
+      const images = await prepareImages(chosen, cut);
+      const zip = new JSZip();
+      const fronts = printPages(snapshot, cut).filter((p) => !sheets || sheets.has(p.sheet));
+      const copies = fronts.reduce((n, p) => n + p.items.length, 0);
+      const grid = layout(cut.gap);
+      if (machine === "cricut") {
+        // Quantities on the chosen sheets, one rounded transparent PNG per card.
+        const counts = new Map<string, number>();
+        for (const p of fronts) for (const { entry } of p.items) counts.set(entry.key, (counts.get(entry.key) || 0) + 1);
+        let index = 0;
+        for (const entry of chosen) {
+          const image = images.get(entry.key);
+          if (!image || !counts.get(entry.key)) continue;
+          setBusy(`Image ${index + 1}/${counts.size}…`);
+          const bitmap = await createImageBitmap(new Blob([image.bytes as BlobPart], { type: "image/png" }));
+          const canvas = document.createElement("canvas");
+          canvas.width = bitmap.width;
+          canvas.height = bitmap.height;
+          const ctx = canvas.getContext("2d")!;
+          ctx.beginPath();
+          ctx.roundRect(0, 0, bitmap.width, bitmap.height, (bitmap.width * CARD_CORNER_RADIUS_MM) / 59);
+          ctx.clip();
+          ctx.drawImage(bitmap, 0, 0);
+          const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(Error("Image impossible à créer."))), "image/png"));
+          zip.file(`cartes/${cricutFileName(index++, counts.get(entry.key)!, entry.card.name)}`, png);
+        }
+      } else {
+        setBusy("Création des planches…");
+        zip.file(machine === "silhouette" ? "planches-silhouette.pdf" : "planches.pdf", await createPdf(snapshot, images, { ...cut, name, sheets: sheets && [...sheets], machine: true, registration: machine === "silhouette" }));
+        zip.file("decoupe-9-cartes.svg", cutSvg(grid));
+        if (machine !== "scanncut") zip.file("decoupe-9-cartes.dxf", cutDxf(grid));
+        const last = fronts[fronts.length - 1];
+        if (last && last.items.length < 9) {
+          const rects = last.items.map((i) => i.rect);
+          zip.file("decoupe-derniere-planche.svg", cutSvg(rects));
+          if (machine !== "scanncut") zip.file("decoupe-derniere-planche.dxf", cutDxf(rects));
+        }
+      }
+      zip.file("LISEZ-MOI.txt", machineGuide(machine, { cards: copies, sheets: fronts.length, left: grid[0].x, top: grid[0].y }));
+      const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" });
+      if (handle) {
+        const writable = await handle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+      } else download(blob, `${fileName(name)}-${machine}.zip`);
+      setDialog(null);
+      setMessage("Fichiers de découpe créés. Suivez LISEZ-MOI.txt et testez une première planche.");
+    } catch (e: any) {
+      setError(`Export interrompu : ${e.message}`);
+    } finally {
+      setBusy("");
+    }
+  }
   async function exportZip() {
     let handle: any;
     try {
@@ -1146,7 +1219,7 @@ function App() {
             <SheetPreview page={page} pageCount={pageCount} setPage={setPage} settings={settings} previewPlan={previewPlan} latestPicture={latestPicture} />
           )}
         </section>
-        <PrintPanel onCalibration={downloadCalibration} sheetRange={sheetRange} setSheetRange={setSheetRange} sheetTotal={sheetTotal} sheetRangeError={sheetRangeError} settings={settings} setSettings={setSettings} busy={busy} setPage={setPage} entries={entries} exportSelections={exportSelections} deckId={deckId} editExportSelection={editExportSelection} readyCount={readyCount} canExport={canExport} print={print} exportZip={exportZip} printUrl={printUrl} setDialog={setDialog} />
+        <PrintPanel onCutFiles={() => setDialog("cut")} onCalibration={downloadCalibration} sheetRange={sheetRange} setSheetRange={setSheetRange} sheetTotal={sheetTotal} sheetRangeError={sheetRangeError} settings={settings} setSettings={setSettings} busy={busy} setPage={setPage} entries={entries} exportSelections={exportSelections} deckId={deckId} editExportSelection={editExportSelection} readyCount={readyCount} canExport={canExport} print={print} exportZip={exportZip} printUrl={printUrl} setDialog={setDialog} />
       </main>
       {busy && (
         <div className="busy-bar" role="status">
@@ -1193,6 +1266,7 @@ function App() {
       {dialog === "announced" && <AnnouncedDialog entries={entries} banlist={banlist} anticipated={anticipated} setAnticipated={setAnticipated} onClose={() => setDialog(null)} />}
       {dialog === "browser" && <DeckBrowser hasNextList={!!projected} busy={busy} error={browserError} onImport={importFoundDeck} onClose={() => { setDialog(null); setBrowserError(""); }} />}
       {dialog === "test" && <DeckTest entries={entries} images={Object.fromEntries(entries.map((e) => [e.key, latestPicture(e)?.result?.url]))} onClose={() => setDialog(null)} />}
+      {dialog === "cut" && <CutDialog busy={busy} cards={printableEntries(selectedEntries(entries, exportSelections[deckId])).reduce((n, e) => n + e.quantity, 0)} sheets={sheetTotal} onExport={exportCutFiles} onClose={() => setDialog(null)} />}
       {dialog === "quit" && <QuitDialog busy={busy} onClose={() => setDialog(null)} onQuit={quit} />}
     </div>
   );
