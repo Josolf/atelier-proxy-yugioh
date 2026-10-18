@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { X, Download, Layers3, LayoutGrid, Check, LoaderCircle, Trash2, FolderOpen, CircleHelp, RotateCcw, Power, BarChart3, FileText, Compass } from "lucide-react";
+import { X, Download, Layers3, LayoutGrid, Check, LoaderCircle, Trash2, FolderOpen, CircleHelp, RotateCcw, Power, BarChart3, FileText, Compass, Gamepad2 } from "lucide-react";
 import JSZip from "jszip";
 import { normalize, parseSheetRange, parseDeckText, printPages, CARD_BACK_KEY, expandDeck, MAX_DECK_SIZE, cardFields } from "./domain.mjs";
 import { renderCard, renderKey, loadCardBack, type Entry, type CardData, type Rendered } from "./render";
@@ -41,6 +41,7 @@ import { StatsView } from "./app/panels/StatsView";
 import { BanlistPanel } from "./app/panels/BanlistPanel";
 import { AnnouncedDialog } from "./app/dialogs/AnnouncedDialog";
 import { DeckBrowser } from "./app/browser/DeckBrowser";
+import { DeckTest } from "./app/test/DeckTest";
 import type { FoundDeck } from "./app/useDeckBrowser";
 import "./style.css";
 
@@ -181,7 +182,7 @@ function App() {
     [error, setError] = useState(""),
     [editor, setEditor] = useState<Entry>(),
     [dialog, setDialog] = useState<
-      "import" | "help" | "clear" | "library" | "transfer" | "quit" | "list" | "announced" | "browser" | null
+      "import" | "help" | "clear" | "library" | "transfer" | "quit" | "list" | "announced" | "browser" | "test" | null
     >(null),
     [importText, setImportText] = useState(""),
     [importErrors, setImportErrors] = useState<string[]>([]);
@@ -1107,6 +1108,12 @@ function App() {
               </button>
             </div>
             {entries.length > 0 && (
+              <button className="button secondary test-open" disabled={!!busy} onClick={() => setDialog("test")} title="Plateau de jeu solo pour tester ses mains et ses combos">
+                <Gamepad2 size={15} />
+                Tester le deck
+              </button>
+            )}
+            {entries.length > 0 && (
               <button
                 className="text-button"
                 disabled={!!busy}
@@ -1185,6 +1192,7 @@ function App() {
       {comparison && <CompareDialog a={comparison[0]} b={comparison[1]} onClose={() => setComparison(null)} />}
       {dialog === "announced" && <AnnouncedDialog entries={entries} banlist={banlist} anticipated={anticipated} setAnticipated={setAnticipated} onClose={() => setDialog(null)} />}
       {dialog === "browser" && <DeckBrowser hasNextList={!!projected} busy={busy} error={browserError} onImport={importFoundDeck} onClose={() => { setDialog(null); setBrowserError(""); }} />}
+      {dialog === "test" && <DeckTest entries={entries} images={Object.fromEntries(entries.map((e) => [e.key, latestPicture(e)?.result?.url]))} onClose={() => setDialog(null)} />}
       {dialog === "quit" && <QuitDialog busy={busy} onClose={() => setDialog(null)} onQuit={quit} />}
     </div>
   );
