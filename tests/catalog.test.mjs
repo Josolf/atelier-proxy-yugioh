@@ -380,7 +380,9 @@ test("Préférences : favoris et récents dédoublonnés, bornés et persistants
   const path = await import("node:path");
   const file = path.join(await mkdtemp(path.join(os.tmpdir(), "atelier-prefs-")), "preferences.json");
   const store = preferencesStore(file);
-  assert.deepEqual(await store.read(), { favorites: [], recent: [] });
+  assert.deepEqual(await store.read(), { favorites: [], recent: [], anticipated: [] });
+  await store.update({ anticipated: [{ konamiId: 5, status: 0, name: "A" }, { konamiId: 5, status: 1 }, { konamiId: 6, status: 9 }] });
+  assert.deepEqual((await store.read()).anticipated, [{ konamiId: 5, status: 0, name: "A" }]);
   await store.update({ favorites: [1, 1, 2, "x", -3] });
   await store.update({ recent: Array.from({ length: 40 }, (_, i) => i + 1) });
   const value = await preferencesStore(file).read();

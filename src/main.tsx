@@ -10,7 +10,7 @@ import { createCombinedPdf } from "./multi-deck.mjs";
 import { packDecks, unpackDecks, parseYdk, sectionOf, SECTIONS } from './deck-transfer.mjs';
 
 import { moveEntry, sectionTitle, entriesForSection } from './deck-sections.mjs';
-import { deckRestrictions } from './deck-restrictions.mjs';
+import { deckRestrictions, projectedBanlist, banlistChanges } from './deck-restrictions.mjs';
 import { selectedEntries, printableEntries } from './export-selection.mjs';
 import { loadWorkspace, saveWorkspace, listDecks, createDeck, loadDeck, renameDeck, deleteDeck, importDecks } from "./storage";
 import type { Settings, Picture, CatalogStatus } from "./app/types";
@@ -38,6 +38,8 @@ import { SheetPreview } from "./app/panels/SheetPreview";
 import { PrintPanel } from "./app/panels/PrintPanel";
 import { DeckWelcome } from "./app/panels/DeckWelcome";
 import { StatsView } from "./app/panels/StatsView";
+import { BanlistPanel } from "./app/panels/BanlistPanel";
+import { AnnouncedDialog } from "./app/dialogs/AnnouncedDialog";
 import "./style.css";
 
 const sampleIds = [
@@ -148,7 +150,6 @@ function App() {
     }catch(e:any){setError(e.message);}
   }
   const [banlist,setBanlist]=useState<any>(null);
-  const restrictionWarnings=deckRestrictions(entries,banlist);
   const [banBusy,setBanBusy]=useState(false);
   async function updateBanlist() {
     setBanBusy(true);
@@ -166,13 +167,19 @@ function App() {
     [page, setPage] = useState(0),
     [pictures, setPictures] = useState<Record<string, Picture>>({}),
     [renderRevision, setRenderRevision] = useState(0);
-  const { favoriteIds, favoriteCards, recentCards, toggleFavorite, noteAdded } = usePreferences((message) => setError(message));
+  const { favoriteIds, favoriteCards, recentCards, toggleFavorite, noteAdded, anticipated, setAnticipated } = usePreferences((message) => setError(message));
+  // "next": preview the deck with the next official list, or with announced changes.
+  const [banView, setBanView] = useStoredState<"current" | "next">("atelier.banView", "current");
+  const projected = projectedBanlist(banlist, anticipated);
+  const shownBanlist = banView === "next" && projected ? projected : banlist;
+  const restrictionWarnings = deckRestrictions(entries, shownBanlist);
+  const banChanges = banlistChanges(entries, banlist, projected);
   const [busy, setBusy] = useState(""),
     [message, setMessage] = useState(""),
     [error, setError] = useState(""),
     [editor, setEditor] = useState<Entry>(),
     [dialog, setDialog] = useState<
-      "import" | "help" | "clear" | "library" | "transfer" | "quit" | "list" | null
+      "import" | "help" | "clear" | "library" | "transfer" | "quit" | "list" | "announced" | null
     >(null),
     [importText, setImportText] = useState(""),
     [importErrors, setImportErrors] = useState<string[]>([]);
@@ -985,7 +992,7 @@ function App() {
         </div>
       </header>
       <main className="workspace">
-        <SearchPanel search={cardSearch} searchInput={searchInput} catalogInfo={catalogInfo} catalogRefreshing={catalogRefreshing} refreshCatalog={refreshCatalog} busy={busy} onPasteList={() => { setDialog("import"); setImportErrors([]); }} startDrag={startDrag} finishDrag={finishDrag} onRead={setReadingCard} banlist={banlist} addCard={addCard} favorites={favoriteIds} toggleFavorite={toggleFavorite} favoriteCards={favoriteCards} recentCards={recentCards} />
+        <SearchPanel search={cardSearch} searchInput={searchInput} catalogInfo={catalogInfo} catalogRefreshing={catalogRefreshing} refreshCatalog={refreshCatalog} busy={busy} onPasteList={() => { setDialog("import"); setImportErrors([]); }} startDrag={startDrag} finishDrag={finishDrag} onRead={setReadingCard} banlist={shownBanlist} addCard={addCard} favorites={favoriteIds} toggleFavorite={toggleFavorite} favoriteCards={favoriteCards} recentCards={recentCards} />
         <section className="deck-panel">
           {!hydrated && <p role="status">Chargement de votre bibliothèque…</p>}
           <div className="deck-heading">
@@ -1042,14 +1049,7 @@ function App() {
               />
             </div>
           </div>
-          <div className="banlist-panel">
-            <span><strong>Banlist TCG Advanced</strong>{banlist?.available ? ` · en vigueur le ${new Date(banlist.effectiveDate+'T12:00:00').toLocaleDateString('fr-FR')}` : ' · statut indisponible'}</span>
-            <button className="button secondary" onClick={updateBanlist} disabled={banBusy} aria-label="Actualiser la banlist"><RotateCcw size={14} className={banBusy?'spin':''}/>{banBusy?'Vérification…':'Actualiser la banlist'}</button>
-            <small>⊘ interdite · 1 limitée · 2 semi-limitée. Main + Extra + Side cumulés. Indicateurs non imprimés ; absence de logo ≠ garantie de légalité du deck.</small>
-            {banlist?.checkedAt && <small>Dernière vérification réussie : {new Date(banlist.checkedAt).toLocaleString('fr-FR')}. <a href={banlist.sourceUrl} target="_blank" rel="noreferrer">Source Konami</a></small>}
-            {banlist?.nextEffectiveDate && <small>Prochaine liste annoncée : {banlist.nextEffectiveDate} (pas encore appliquée).</small>}
-            {banlist?.error && <small role="alert">{banlist.error} {banlist.available?'Dernière liste enregistrée conservée.':'Aucun statut de restriction ne peut être confirmé.'}</small>}
-          </div>
+          <BanlistPanel banlist={banlist} projected={projected} banView={banView} setBanView={setBanView} changes={banChanges} entries={entries} banBusy={banBusy} updateBanlist={updateBanlist} onEditAnnounced={() => setDialog("announced")} />
           <div className="deck-toolbar">
             <div className="segmented" aria-label="Mode d’aperçu">
               <button
@@ -1100,7 +1100,7 @@ function App() {
             <DeckWelcome busy={busy} hydrated={hydrated} onSearch={startFirstSearch} onExample={example} />
           ) : view === "cards" ? (<>
             {!entries.length && <DeckWelcome compact busy={busy} hydrated={hydrated} onSearch={startFirstSearch} onExample={example} />}
-            <DeckSections dropSection={dropSection} setDropSection={setDropSection} dragging={dragging} busy={busy} dropCard={dropCard} entries={entries} latestPicture={latestPicture} restrictionWarnings={restrictionWarnings} startDrag={startDrag} finishDrag={finishDrag} setEditor={setEditor} banlist={banlist} quantity={quantity} removeEntry={removeEntry} deckView={deckView} setDeckView={setDeckView} setRenderRevision={setRenderRevision} searchInput={searchInput} q={cardSearch.q} search={search} /></>
+            <DeckSections dropSection={dropSection} setDropSection={setDropSection} dragging={dragging} busy={busy} dropCard={dropCard} entries={entries} latestPicture={latestPicture} restrictionWarnings={restrictionWarnings} startDrag={startDrag} finishDrag={finishDrag} setEditor={setEditor} banlist={shownBanlist} banChanges={banChanges} quantity={quantity} removeEntry={removeEntry} deckView={deckView} setDeckView={setDeckView} setRenderRevision={setRenderRevision} searchInput={searchInput} q={cardSearch.q} search={search} /></>
           ) : view === "stats" ? (
             <StatsView entries={entries} />
           ) : !pageCount ? <p className="fine">Toutes les cartes sont désactivées. Réactivez une carte dans l’onglet Cartes pour afficher les planches.</p> : (
@@ -1151,6 +1151,7 @@ function App() {
       {dialog === "help" && <HelpDialog onClose={() => setDialog(null)} />}
       {dialog === "list" && <ExportListDialog name={name} entries={selectedEntries(entries, exportSelections[deckId])} selectionActive={exportSelections[deckId] != null} onClose={() => setDialog(null)} />}
       {comparison && <CompareDialog a={comparison[0]} b={comparison[1]} onClose={() => setComparison(null)} />}
+      {dialog === "announced" && <AnnouncedDialog entries={entries} banlist={banlist} anticipated={anticipated} setAnticipated={setAnticipated} onClose={() => setDialog(null)} />}
       {dialog === "quit" && <QuitDialog busy={busy} onClose={() => setDialog(null)} onQuit={quit} />}
     </div>
   );

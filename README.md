@@ -234,6 +234,16 @@ Les demandes rapprochées sont regroupées/limitées à une toutes les 30 second
 En panne, la dernière liste est conservée et un avertissement apparaît ; sans
 cache, aucun statut n’est annoncé. Les quantités restent libres pour vos tests.
 
+**Prochaine banlist.** Dès que Konami publie dans sa base une liste à date future, elle
+est téléchargée en aperçu (jamais appliquée avant sa date). Avant cette publication, le
+bouton **Changements annoncés** permet de noter les cartes déjà révélées (interdite,
+limitée, semi-limitée ou libérée), marquées non officielles et enregistrées dans
+`.local/preferences.json`. Le sélecteur au-dessus du deck bascule alors entre la liste en
+vigueur et l'aperçu : les cartes concernées affichent leur changement (ex. « 3 → 1 »), un
+récapitulatif liste les quantités à revoir avant d'imprimer, et les avertissements de
+quantité suivent la liste affichée. Une fois la liste officielle publiée, elle remplace
+automatiquement les changements notés.
+
 Source : https://www.db.yugioh-card.com/yugiohdb/forbidden_limited.action?request_locale=en
 
 ### Réglages d’impression

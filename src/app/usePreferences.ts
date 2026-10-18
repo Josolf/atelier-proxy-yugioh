@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CardData } from "../render";
 import { api } from "./api";
 
-type Preferences = { favorites: number[]; recent: number[] };
+export type Announced = { konamiId: number; status: number; name: string };
+type Preferences = { favorites: number[]; recent: number[]; anticipated: Announced[] };
 
 async function save(patch: Partial<Preferences>) {
   const response = await fetch("/api/preferences", {
@@ -16,13 +17,13 @@ async function save(patch: Partial<Preferences>) {
 // Favourite cards (star) and recently added cards, shown in the search panel
 // when no search is active. Cards are resolved from the catalog by ID.
 export function usePreferences(onError: (message: string) => void) {
-  const [prefs, setPrefs] = useState<Preferences>({ favorites: [], recent: [] });
+  const [prefs, setPrefs] = useState<Preferences>({ favorites: [], recent: [], anticipated: [] });
   const cards = useRef(new Map<number, CardData>());
   const [, setResolved] = useState(0);
   useEffect(() => {
     fetch("/api/preferences")
       .then((r) => (r.ok ? r.json() : null))
-      .then((value) => value && setPrefs(value))
+      .then((value) => value && setPrefs({ anticipated: [], ...value }))
       .catch(() => {});
   }, []);
   const ids = useMemo(() => [...new Set([...prefs.favorites, ...prefs.recent])], [prefs]);
@@ -51,6 +52,10 @@ export function usePreferences(onError: (message: string) => void) {
         ? prefs.favorites.filter((id) => id !== card.id)
         : [card.id, ...prefs.favorites];
       update({ ...prefs, favorites }, { favorites });
+    },
+    anticipated: prefs.anticipated,
+    setAnticipated(anticipated: Announced[]) {
+      update({ ...prefs, anticipated }, { anticipated });
     },
     noteAdded(card: CardData) {
       cards.current.set(card.id, card);

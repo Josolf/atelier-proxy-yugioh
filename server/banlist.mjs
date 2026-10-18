@@ -52,7 +52,13 @@ export function createBanlist({cache,fetcher=fetch,now=Date.now}={}) {
         const dates=listDates(await html(BANLIST_URL),day);
         const byKonami=parseBanlist(await html(BANLIST_URL+'&forbiddenLimitedDate='+dates.effectiveDate),dates.effectiveDate);
         if(saved && dates.effectiveDate<saved.effectiveDate)throw Error('La source renvoie une ancienne banlist : dernière version conservée.');
-        const value={version:1,...dates,byKonami,checkedAt:now()};
+        // A published list with a future date is previewed, never applied early.
+        // Its failure keeps the current list usable.
+        let upcoming=null,upcomingError='';
+        if(dates.nextEffectiveDate)
+          try{upcoming={effectiveDate:dates.nextEffectiveDate,byKonami:parseBanlist(await html(BANLIST_URL+'&forbiddenLimitedDate='+dates.nextEffectiveDate),dates.nextEffectiveDate)};}
+          catch(e){upcomingError='Prochaine liste illisible pour l’instant : '+e.message;}
+        const value={version:1,...dates,byKonami,upcoming,upcomingError,checkedAt:now()};
         await atomicJson(file,value);saved=value;error='';nextRetry=0;
       }catch(e){error=e.message;nextRetry=now()+60000;}
       finally{pending=undefined;}

@@ -106,5 +106,8 @@ export function BanBadge({card,list}:{card:CardData,list:any}) {
   const status=list.byKonami?.[card.konami_id];
   if(status==null)return null;
   const label=['Interdite','Limitée à 1','Semi-limitée à 2'][status];
-  return <span className={`ban-badge ban-${status}`} role="img" aria-label={`${label} · TCG Advanced`} title={`${label} · TCG Advanced · liste du ${list.effectiveDate}${list.stale?' · dernière liste enregistrée, vérification nécessaire':''}`}>{status===0?'⊘':status}</span>;
+  // Preview lists: the next official list, or announced (non-official) changes.
+  const announced=list.announced?.has(String(card.konami_id));
+  const origin=announced?'changement annoncé, non officiel':list.source==='official'?`prochaine liste du ${list.effectiveDate}`:`liste du ${list.effectiveDate}`;
+  return <span className={`ban-badge ban-${status}${announced?' announced':''}`} role="img" aria-label={`${label} · TCG Advanced · ${origin}`} title={`${label} · TCG Advanced · ${origin}${list.stale?' · dernière liste enregistrée, vérification nécessaire':''}`}>{status===0?'⊘':status}{announced?'*':''}</span>;
 }

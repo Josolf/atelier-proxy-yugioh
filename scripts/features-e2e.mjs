@@ -71,6 +71,27 @@ try {
   await page.getByRole("button", { name: "Cartes", exact: true }).click();
   step("statistiques du Main Deck");
 
+  // Announced (non-official) banlist change, previewed before printing.
+  await page.getByRole("button", { name: "Changements annoncés", exact: true }).click();
+  const announced = page.getByRole("dialog", { name: "Changements de banlist annoncés" });
+  await announced.getByLabel("Carte du deck ouvert").selectOption({ label: "Dragon Blanc aux Yeux Bleus" });
+  await announced.getByLabel("Nouveau statut annoncé").selectOption("0");
+  await announced.getByRole("button", { name: /^Ajouter « Dragon Blanc aux Yeux Bleus »/ }).click();
+  await expect(announced.locator(".announced-list li")).toHaveCount(1);
+  await announced.getByRole("button", { name: "Terminé" }).click();
+  await expect(page.locator(".banlist-preview")).toContainText("1 carte de ce deck change de statut");
+  const blueEyes = page.locator(".deck-card").filter({ hasText: "Dragon Blanc aux Yeux Bleus" });
+  await expect(blueEyes.locator(".ban-change-chip")).toHaveText("libre → ⊘");
+  await expect(blueEyes.locator(".ban-badge")).toHaveCount(0);
+  await page.getByRole("button", { name: "Changements annoncés", exact: true }).last().click();
+  await expect(blueEyes.locator(".ban-badge.announced")).toHaveText("⊘*");
+  await expect(blueEyes.locator(".restriction-warning")).toHaveText("Interdite");
+  await page.getByRole("button", { name: /^En vigueur/ }).click();
+  await expect(blueEyes.locator(".ban-badge")).toHaveCount(0);
+  const prefs = await (await fetch("http://127.0.0.1:3018/api/preferences")).json();
+  assert.equal(prefs.anticipated.length, 1);
+  step("changement de banlist annoncé : aperçu, repères sur la carte, retour à la liste en vigueur");
+
   // List export, then re-import into a new deck with its sections.
   await page.getByRole("button", { name: "Exporter la liste du deck" }).click();
   const list = await page.locator("#deck-list-export").inputValue();

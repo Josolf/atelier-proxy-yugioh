@@ -19,8 +19,8 @@ test('Banlist : mise en cache, actualisation complète et panne sans perte de do
   const fetcher=async url=>{calls++;if(fail)throw Error('Hors ligne');return new Response(html('2026-09-21',ids));};
   const service=createBanlist({cache,fetcher,now:()=>clock});
   const [a,b]=await Promise.all([service.get(),service.get(true)]);
-  assert.equal(calls,2);assert.deepEqual(a,b);assert.equal(a.available,true);
-  await service.get(true);assert.equal(calls,2);
+  assert.equal(calls,3,"dates, liste en vigueur et prochaine liste");assert.deepEqual(a,b);assert.equal(a.available,true);
+  await service.get(true);assert.equal(calls,3);
   clock+=31000;ids=[44,55,66];
   const fresh=await service.get(true);assert.equal(fresh.byKonami[11],undefined);assert.equal(fresh.byKonami[44],0);
   const disk=await readFile(path.join(cache,'banlist-tcg-v1.json'),'utf8');
@@ -33,4 +33,13 @@ test('Banlist : première panne ne signifie pas que toutes les cartes sont libre
   const cache=await mkdtemp(path.join(os.tmpdir(),'atelier-banlist-empty-'));
   const service=createBanlist({cache,fetcher:async()=>new Response('Maintenance',{status:503})});
   const value=await service.get();assert.equal(value.available,false);assert.equal(value.byKonami,undefined);assert.match(value.error,/503/);
+});
+test('Banlist : la prochaine liste publiée est lue pour l’aperçu, sans remplacer la liste en vigueur',async()=>{
+  const cache=await mkdtemp(path.join(os.tmpdir(),'atelier-banlist-next-'));
+  const fetcher=async url=>new Response(url.includes('2026-12-01')?html('2026-12-01',[77,88,99]):html('2026-09-21',[11,22,33]));
+  const value=await createBanlist({cache,fetcher,now:()=>Date.parse('2026-10-04T12:00:00Z')}).get();
+  assert.deepEqual(value.byKonami,{11:0,22:1,33:2});
+  assert.deepEqual(value.upcoming,{effectiveDate:'2026-12-01',byKonami:{77:0,88:1,99:2}});
+  const broken=await createBanlist({cache:await mkdtemp(path.join(os.tmpdir(),'atelier-banlist-bad-')),fetcher:async url=>new Response(url.includes('2026-12-01')?'vide':html()),now:()=>Date.parse('2026-10-04T12:00:00Z')}).get();
+  assert.equal(broken.upcoming,null);assert.match(broken.upcomingError,/Prochaine liste/);assert.equal(broken.byKonami[11],0);
 });

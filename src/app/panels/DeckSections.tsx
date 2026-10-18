@@ -6,6 +6,7 @@ import { sectionTitle, entriesForSection, sectionCountLabel, sectionLimitWarning
 import type { Entry } from "../../render";
 import type { Picture } from "../types";
 import { BanBadge, OptionHelp, Quantity } from "../components";
+import { STATUS_LABELS } from "../../deck-restrictions.mjs";
 
 type CardActions = {
   edit: (entry: Entry) => void;
@@ -17,8 +18,10 @@ type CardActions = {
 };
 
 // Memoized: a newly composed card or a quantity change only re-renders that card.
-const DeckCard = memo(function DeckCard({ entry, picture: p, restriction, banlist, busy, actions }: {
+const SHORT = ["⊘", "1", "2", "libre"];
+const DeckCard = memo(function DeckCard({ entry, picture: p, restriction, banlist, busy, actions, change }: {
   entry: Entry; picture?: Picture; restriction?: { label: string; title: string }; banlist: any; busy: string; actions: CardActions;
+  change?: { from: number; to: number; stricter: boolean; announced: boolean };
 }) {
   const badge = languageBadge(entry.card);
   return (
@@ -56,6 +59,16 @@ const DeckCard = memo(function DeckCard({ entry, picture: p, restriction, banlis
         <div className="card-status-row">
           {entry.disabled && <small title="Carte désactivée : exclue des PDF et de l’impression">Hors PDF</small>}
           <BanBadge card={entry.card} list={banlist} />
+          {change && (
+            <span
+              className={`ban-change-chip ${change.stricter ? "stricter" : ""}`}
+              role="note"
+              title={`${change.announced ? "Changement annoncé (non officiel)" : "Prochaine liste officielle"} : ${STATUS_LABELS[change.from]} → ${STATUS_LABELS[change.to]}`}
+              aria-label={`${change.announced ? "Changement annoncé" : "Prochaine liste"} : ${STATUS_LABELS[change.from]} devient ${STATUS_LABELS[change.to]}`}
+            >
+              {SHORT[change.from]} → {SHORT[change.to]}
+            </span>
+          )}
           {restriction && (
             <span className="restriction-warning" role="note" title={restriction.title} aria-label={restriction.title}>
               {restriction.label}
@@ -88,7 +101,7 @@ const DeckCard = memo(function DeckCard({ entry, picture: p, restriction, banlis
 });
 
 export function DeckSections(props: any) {
-  const { dropSection, setDropSection, dragging, busy, dropCard, entries, latestPicture, restrictionWarnings, banlist, searchInput, q, search, deckView, setDeckView } = props;
+  const { dropSection, setDropSection, dragging, busy, dropCard, entries, latestPicture, restrictionWarnings, banlist, banChanges, searchInput, q, search, deckView, setDeckView } = props;
   // Stable callbacks reading the latest props, so memoized cards are not re-rendered.
   const latest = useRef(props);
   latest.current = props;
@@ -171,6 +184,7 @@ export function DeckSections(props: any) {
                   banlist={banlist}
                   busy={busy}
                   actions={actions}
+                  change={banChanges?.get(entry.key)}
                 />
               ))}
               <button className="add-card-tile" disabled={!!busy} onClick={focusSearch}>
