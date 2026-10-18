@@ -261,3 +261,16 @@ test("Import multiple : nouveaux decks durables, validation globale sans écrase
   assert.equal((await lib.list()).length, 3);
   assert.equal((await lib.read(original.id)).revision, 1);
 });
+
+test("Master Duel Meta : liens Top Decks, numéros officiels par l’API cartes, aucune carte omise ; Duelingbook guidé vers son export", async () => {
+  const { deckLink, parseMasterDuelMeta } = await import("../server/deck-links.mjs");
+  assert.deepEqual(deckLink("https://www.masterduelmeta.com/top-decks/master-i/october-2026/elfnote/nico-_-nii/FqBDt"), { site: "mdm", path: "/master-i/october-2026/elfnote/nico-_-nii/FqBDt/" });
+  assert.throws(() => deckLink("https://www.masterduelmeta.com/articles/news"), /non pris en charge/);
+  assert.throws(() => deckLink("https://www.duelingbook.com/deck?id=1"), /Download Deck.*ydke/);
+  const a = "a".repeat(24), b = "b".repeat(24), c = "c".repeat(24);
+  const deck = { deckType: { name: "Elfnote" }, author: { username: "Nico" }, main: [{ card: { _id: a, name: "A" }, amount: 3 }], extra: [{ card: { _id: b, name: "B" }, amount: 1 }], side: [{ card: { _id: c, name: "C" }, amount: 2 }] };
+  const lookup = async (ids) => ids.map((id, i) => ({ _id: id, konamiID: String(1000 + i) }));
+  assert.deepEqual(await parseMasterDuelMeta(deck, lookup), { name: "Elfnote · Nico", main: [1000, 1000, 1000], extra: [1001], side: [1002, 1002] });
+  await assert.rejects(() => parseMasterDuelMeta(deck, async (ids) => ids.slice(1).map((id) => ({ _id: id, konamiID: "5" }))), /A.*Aucun deck importé/);
+  await assert.rejects(() => parseMasterDuelMeta({ ...deck, main: [{ card: { _id: a }, amount: 9 }] }, lookup), /Quantité/);
+});

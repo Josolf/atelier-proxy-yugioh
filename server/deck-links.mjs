@@ -19,8 +19,19 @@ export function deckLink(value) {
     /^\/editor\/[a-f0-9]{32}\/?$/i.test(u.pathname)
   )
     return { site: "nexus", url: "https://duelingnexus.com" + u.pathname };
+  // Master Duel Meta "Top Decks" (tournament and ranked decks published on the site).
+  if (
+    ["masterduelmeta.com", "www.masterduelmeta.com"].includes(u.hostname) &&
+    /^\/top-decks(\/[a-z0-9_-]+){2,8}\/?$/i.test(u.pathname)
+  )
+    return { site: "mdm", path: u.pathname.replace(/^\/top-decks/i, "").replace(/\/?$/, "/") };
+  // Duelingbook protects deck loading against automated access: use its own export.
+  if (["duelingbook.com", "www.duelingbook.com"].includes(u.hostname))
+    throw Error(
+      "Duelingbook ne permet pas la lecture automatique de ses decks. Dans Duelingbook, ouvrez le deck puis « Download Deck » : choisissez YDKe et collez le lien ydke:// ici, ou choisissez YDK et importez le fichier.",
+    );
   throw Error(
-    "Lien non pris en charge. Collez un lien de deck YGOPRODeck, de partage Dueling Nexus ou YDKe. Les autres sites peuvent être importés via un fichier .ydk.",
+    "Lien non pris en charge. Collez un lien de deck YGOPRODeck, Master Duel Meta (Top Decks), de partage Dueling Nexus ou YDKe. Les autres sites peuvent être importés via un fichier .ydk.",
   );
 }
 export function parseDeckPage(html, site) {
@@ -89,7 +100,43 @@ export async function importDeckLink(value, fetcher = fetch) {
     throw Error("Lien invalide.");
   if (value.trim().startsWith("ydke://")) return parseYdke(value);
   const target = deckLink(value.trim());
-  const response = await fetcher(target.url, {
+  if (target.site === "mdm") return importMasterDuelMeta(target.path, fetcher);
+  return parseDeckPage(await download(target.url, fetcher), target.site);
+}
+
+const MDM_API = "https://www.masterduelmeta.com/api/v1/";
+// Master Duel Meta lists cards by its own IDs; its card API gives each password
+// ("konamiID"). The deck is rejected rather than imported with missing cards.
+async function importMasterDuelMeta(path, fetcher) {
+  let deck = JSON.parse(await download(MDM_API + "top-decks?" + new URLSearchParams({ url: path, limit: "1" }), fetcher));
+  if (Array.isArray(deck)) deck = deck[0];
+  if (!deck || !Array.isArray(deck.main))
+    throw Error("Deck Master Duel Meta introuvable. Copiez le lien complet de la page du deck (Top Decks).");
+  return parseMasterDuelMeta(deck, async (ids) =>
+    JSON.parse(await download(MDM_API + "cards?" + new URLSearchParams({ "_id[$in]": ids.join(","), fields: "name,konamiID", limit: "200" }), fetcher)),
+  );
+}
+export async function parseMasterDuelMeta(deck, lookup) {
+  const rows = { main: deck.main, extra: deck.extra || [], side: deck.side || [] };
+  const ids = [...new Set(Object.values(rows).flat().map((row) => row?.card?._id))];
+  if (!ids.length || ids.some((id) => typeof id !== "string" || !/^[a-f0-9]{24}$/.test(id)))
+    throw Error("Données Master Duel Meta illisibles : import interrompu.");
+  const cards = await lookup(ids);
+  const passwords = new Map((Array.isArray(cards) ? cards : []).map((c) => [c._id, Number(c.konamiID)]));
+  const missing = Object.values(rows).flat().filter((row) => !Number.isSafeInteger(passwords.get(row.card._id)) || passwords.get(row.card._id) < 1);
+  if (missing.length)
+    throw Error(`Cartes sans numéro officiel sur Master Duel Meta : ${[...new Set(missing.map((r) => r.card.name))].join(", ")}. Aucun deck importé ; utilisez l’export YDK du site.`);
+  const result = { name: [deck.deckType?.name, deck.author?.username].filter(Boolean).join(" · ") || "Deck Master Duel Meta" };
+  for (const [section, list] of Object.entries(rows))
+    result[section] = list.flatMap((row) => {
+      if (!Number.isInteger(row.amount) || row.amount < 1 || row.amount > 3) throw Error("Quantité invalide dans le deck Master Duel Meta.");
+      return Array(row.amount).fill(passwords.get(row.card._id));
+    });
+  return validateSections(result);
+}
+
+async function download(url, fetcher) {
+  const response = await fetcher(url, {
     signal: AbortSignal.timeout(20000),
     redirect: "error",
     headers: { "User-Agent": "AtelierProxy/1.0 (public deck import)" },
@@ -111,5 +158,5 @@ export async function importDeckLink(value, fetcher = fetch) {
     }
     chunks.push(value);
   }
-  return parseDeckPage(Buffer.concat(chunks).toString("utf8"), target.site);
+  return Buffer.concat(chunks).toString("utf8");
 }

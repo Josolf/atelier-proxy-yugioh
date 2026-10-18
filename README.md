@@ -136,7 +136,10 @@ Les quantités acceptées vont de 1 à 99 par ligne, pour 180 cartes au total.
   si elles ne sont pas déjà en cache sur son ordinateur.
 - Dans la même fenêtre, coller un lien public `https://ygoprodeck.com/deck/…`,
   `https://duelingnexus.com/editor/…` (activer **Share Deck – Anyone With Link**
-  dans Nexus), ou un lien `ydke://…`, puis **Lire le lien**. Vérifier les nombres
+  dans Nexus), `https://www.masterduelmeta.com/top-decks/…` (decks publiés sur Master Duel
+  Meta : tournois et classé ; les decks sauvegardés privés exigent une connexion) ou un lien
+  `ydke://…`, puis **Lire le lien**. Duelingbook protège ses decks contre la lecture
+  automatique : utilisez son bouton « Download Deck » en YDKe (lien à coller) ou YDK (fichier). Vérifier les nombres
   Main/Extra/Side et cocher les sections désirées avant de confirmer.
 - Les fichiers `.ydk` des autres deckbuilders sont également acceptés. Les imports
   par lien/YDK utilisent le catalogue français et les réglages d’impression actuels.

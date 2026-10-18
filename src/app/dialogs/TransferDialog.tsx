@@ -11,9 +11,9 @@ export function TransferDialog({ busy, setDialog, importFile, transferUrl, setTr
             <p>Partage Atelier Proxy (.atelier.zip), ancienne sauvegarde JSON ou fichier YDK. L’import crée de nouveaux decks dans votre bibliothèque.</p>
             <button className="button secondary" disabled={!!busy} onClick={()=>importFile.current?.click()}>Choisir un fichier de decks</button>
             <label className="field-title">Lien public du deck
-              <input aria-label="Lien public du deck" value={transferUrl} disabled={!!busy} onChange={e=>{setTransferUrl(e.target.value);setIncomingRemote(null);setIncomingDecks([]);}} placeholder="https://ygoprodeck.com/deck/… ou https://duelingnexus.com/editor/…" />
+              <input aria-label="Lien public du deck" value={transferUrl} disabled={!!busy} onChange={e=>{setTransferUrl(e.target.value);setIncomingRemote(null);setIncomingDecks([]);}} placeholder="https://ygoprodeck.com/deck/…, masterduelmeta.com/top-decks/…, duelingnexus.com/editor/…" />
             </label>
-            <p className="fine">Liens YGOPRODeck, Dueling Nexus partagés avec toute personne possédant le lien, et ydke://. Pour les autres sites, utilisez leur export YDK.</p>
+            <p className="fine">Liens YGOPRODeck, Master Duel Meta (Top Decks), Dueling Nexus partagés avec toute personne possédant le lien, et ydke://. Duelingbook : « Download Deck » au format YDKe (lien à coller ici) ou YDK (fichier). Pour les autres sites, utilisez leur export YDK.</p>
             <p className="fine">La langue du site n’a pas d’importance : les cartes sont récupérées en français par leur identifiant. Les traductions de secours, lorsqu’elles existent, sont signalées comme provisoires et non officielles dans l’aperçu.</p>
             <button className="button secondary" disabled={!!busy||!transferUrl.trim()} onClick={inspectDeckLink}>Lire le lien</button>
             {incomingRemote && <label className="field-title">Cartes sans français officiel
