@@ -35,6 +35,17 @@ try {
   await expect(tiles.first()).toBeVisible({ timeout: 60000 });
   step("decks récents des deux sources à l’ouverture");
 
+  // Archetype filter: full list, searchable through a French card name.
+  await dialog.getByRole("button", { name: /^Archétype : / }).click();
+  await dialog.getByLabel("Chercher un archétype").fill("ryz");
+  await dialog.getByRole("option", { name: /^Ryzeal/ }).click();
+  await expect(dialog.locator(".chip")).toContainText("Archétype : Ryzeal");
+  await expect(tiles.first()).toBeVisible({ timeout: 60000 });
+  await dialog.getByRole("button", { name: /^Archétype : Ryzeal/ }).click();
+  await dialog.getByRole("option", { name: "Tous les archétypes" }).click();
+  await expect(dialog.locator(".chip")).toHaveCount(0);
+  step("filtre archétype : liste complète, recherche, retour à tous les archétypes");
+
   // French card name → card chip; archetype found through a French name.
   const search = dialog.getByLabel("Rechercher des decks par carte, archétype, nom ou auteur");
   await search.fill("angetel");
@@ -75,6 +86,17 @@ try {
   await tiles.first().click();
   const detail = dialog.locator(".browser-detail");
   await expect(detail.locator(".browser-list li").first()).not.toContainText(/^\d+× Carte \d+$/, { timeout: 20000 });
+  // Hovering a card of the deck shows it large in place of the results.
+  await detail.locator(".browser-list li").first().hover();
+  await expect(dialog.locator(".browser-hover .card-preview h3")).not.toBeEmpty();
+  await expect(dialog.locator(".browser-hover .card-preview-text")).not.toBeEmpty();
+  await expect(dialog.locator(".browser-main")).toHaveClass(/covered/);
+  await expect(dialog.locator(".browser-hover .card-preview-image img")).toBeVisible({ timeout: 45000 });
+  if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, "browser-hover.png") });
+  await dialog.locator(".browser-status").hover({ force: true }).catch(() => {});
+  await page.mouse.move(200, 400);
+  await expect(dialog.locator(".browser-hover")).toHaveCount(0);
+  step("survol d’une carte du deck : aperçu en grand à la place des résultats");
   await detail.getByRole("button", { name: "Copier le lien ydke://" }).click();
   assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^ydke:\/\//);
   const name = await detail.locator("h3").innerText();

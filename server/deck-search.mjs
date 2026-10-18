@@ -255,6 +255,22 @@ export function createDeckSearch({ cache, catalog, banlist, projected, fetcher =
         });
       return { decks, next: page.next, hidden, notice: page.notice || "" };
     },
+    // Every archetype of the catalog with its card count and a few French card
+    // names, so the picker can be searched in French too.
+    async allArchetypes() {
+      const all = await catalog.get();
+      const groups = new Map();
+      for (const card of all) {
+        if (!card.archetype) continue;
+        const g = groups.get(card.archetype) || { name: card.archetype, count: 0, fr: [] };
+        g.count++;
+        if (card.language === "fr" && card.name !== card.name_en) g.fr.push(card.name);
+        groups.set(card.archetype, g);
+      }
+      return [...groups.values()]
+        .map((g) => ({ ...g, fr: [...new Set(g.fr)].sort((x, y) => x.length - y.length).slice(0, 3) }))
+        .sort((x, y) => x.name.localeCompare(y.name, "en", { sensitivity: "base" }));
+    },
     // Archetype suggestions: English names, also found through French card names.
     async archetypes(text) {
       const q = normalize(text);

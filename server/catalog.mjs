@@ -179,7 +179,8 @@ export function createCatalog({
       await get();
       return ids.flatMap((id) => {
         const card = byId.get(id);
-        return card ? [{ id, cardId: card.id, name: card.name, name_en: card.name_en, frameType: card.frameType, konami_id: card.konami_id }] : [];
+        // The full card (French text, stats) also feeds the large hover preview.
+        return card ? [{ id, cardId: card.id, name: card.name, name_en: card.name_en, frameType: card.frameType, konami_id: card.konami_id, card }] : [];
       });
     },
     async ids(ids, {retryFrench = false} = {}) {

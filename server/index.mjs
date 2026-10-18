@@ -170,6 +170,7 @@ app.get("/api/deck-search", async (req, res) => {
   const cursor = Math.max(0, Math.min(5000, Math.trunc(Number(req.query.cursor) || 0)));
   res.set("Cache-Control", "no-store").json(await deckSearch.search(String(req.query.source || ""), req.query, cursor));
 });
+app.get("/api/archetypes/all", async (_req, res) => res.set("Cache-Control", "no-store").json(await deckSearch.allArchetypes()));
 app.get("/api/archetypes", async (req, res) =>
   res.set("Cache-Control", "no-store").json(await deckSearch.archetypes(String(req.query.q || "").slice(0, 60))),
 );

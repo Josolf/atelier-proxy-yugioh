@@ -39,6 +39,11 @@ try {
   await expect(board.locator(".pile.extra .test-pile-count")).toHaveText("4");
   await shot(page, "test-1");
   step("main de départ de 5 cartes, Extra Deck à part, avertissement de taille");
+  await board.locator('.test-hand .test-card[aria-label^="Floraison"]').hover();
+  await expect(board.locator(".test-hover-preview h3")).toHaveText(/Floraison de Cendres/);
+  await expect(board.locator(".test-hover-preview .card-preview-text")).toContainText(/annulez|nég/i);
+  await shot(page, "test-hover");
+  step("survol : carte en grand avec ses caractéristiques et son effet en français");
 
   // Drag a level 4 monster from the hand to a Monster Zone: the game asks how.
   const reborn = board.locator('.test-hand .test-card[aria-label^="Dragon Blanc"]');

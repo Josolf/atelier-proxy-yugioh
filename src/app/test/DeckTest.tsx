@@ -4,6 +4,7 @@ import { CARD_BACK_URL } from "../../domain.mjs";
 import type { Entry } from "../../render";
 import { Dialog } from "../components";
 import * as E from "./engine";
+import { CardPreview } from "../CardPreview";
 
 type Images = Record<string, string | undefined>;
 type Pending =
@@ -14,9 +15,9 @@ type ListView = "deck" | "gy" | "banished" | "extra" | null;
 
 const PILE_LABELS = { deck: "Deck", gy: "Cimetière", banished: "Bannies", extra: "Extra Deck" };
 
-function CardFace({ card, faceUp, defense, images, selected, highlight, counters, materials, onClick, onDoubleClick, draggable, onDragStart, small }: {
+function CardFace({ card, faceUp, defense, images, selected, highlight, counters, materials, onClick, onDoubleClick, draggable, onDragStart, small, onHover }: {
   card: E.TestCard; faceUp: boolean; defense?: boolean; images: Images; selected?: boolean; highlight?: boolean; counters?: number; materials?: number;
-  onClick?: () => void; onDoubleClick?: () => void; draggable?: boolean; onDragStart?: (e: React.DragEvent) => void; small?: boolean;
+  onClick?: () => void; onDoubleClick?: () => void; draggable?: boolean; onDragStart?: (e: React.DragEvent) => void; small?: boolean; onHover?: (on: boolean) => void;
 }) {
   const src = card.token ? null : faceUp ? images[card.entryKey || ""] : CARD_BACK_URL;
   return (
@@ -26,6 +27,10 @@ function CardFace({ card, faceUp, defense, images, selected, highlight, counters
       aria-label={`${card.name}${faceUp ? "" : " (face verso)"}${defense ? ", en Défense" : ""}`}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
+      onMouseEnter={() => onHover?.(true)}
+      onMouseLeave={() => onHover?.(false)}
+      onFocus={() => onHover?.(true)}
+      onBlur={() => onHover?.(false)}
       draggable={draggable}
       onDragStart={onDragStart}
     >
@@ -90,6 +95,18 @@ export function DeckTest({ entries, images, onClose }: { entries: Entry[]; image
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   });
+  // Hovered card shown large in the side panel; the selected card keeps its actions.
+  const [hovered, setHovered] = useState<string | null>(null);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout>>();
+  function hoverCard(uid: string | null) {
+    clearTimeout(hoverTimer.current);
+    if (uid) setHovered(uid);
+    else hoverTimer.current = setTimeout(() => setHovered(null), 120);
+  }
+  const byKey = useMemo(() => new Map(entries.map((e) => [e.key, e])), [entries]);
+  const previewUid = hovered && s.cards[hovered] ? hovered : selected && s.cards[selected] ? selected : null;
+  const preview = previewUid ? s.cards[previewUid] : null;
+  const previewEntry = preview?.entryKey ? byKey.get(preview.entryKey) : undefined;
   const card = selected ? s.cards[selected] : null;
   const where = selected ? E.locate(s, selected) : null;
   const slot = selected ? E.placed(s, selected) : null;
@@ -179,6 +196,7 @@ export function DeckTest({ entries, images, onClose }: { entries: Entry[]; image
       selected={selected === uid}
       highlight={(pending?.kind === "tribute" || pending?.kind === "attach") && pending.chosen.includes(uid)}
       onClick={() => onCardClick(uid)}
+      onHover={(on: boolean) => hoverCard(on ? uid : null)}
       draggable
       onDragStart={(e) => {
         drag.current = uid;
@@ -355,10 +373,18 @@ export function DeckTest({ entries, images, onClose }: { entries: Entry[]; image
                 </div>
               </div>
             )}
+            {preview && (
+              <div className="test-hover-preview" aria-live="polite">
+                {preview.token || !previewEntry ? (
+                  <div className="test-token big">Jeton<small>ATK {preview.atk} / DEF {preview.def}</small></div>
+                ) : (
+                  <CardPreview card={previewEntry.card} artId={previewEntry.artId} image={images[preview.entryKey || ""]} />
+                )}
+              </div>
+            )}
             {card ? (
               <div className="test-preview">
-                {card.token ? <div className="test-token big">Jeton<small>ATK {card.atk} / DEF {card.def}</small></div> : <img src={images[card.entryKey || ""] || CARD_BACK_URL} alt={card.name} />}
-                <strong>{card.name}</strong>
+                <strong className="test-actions-title">Actions · {card.name}</strong>
                 <small>
                   {where?.host ? `Matériel Xyz de ${s.cards[where.host].name}` : where ? { hand: "Main", deck: "Deck", gy: "Cimetière", banished: "Bannie", extra: "Extra Deck", mmz: "Zone Monstre", emz: "Zone Monstre Extra", stz: "Zone Magie & Piège", field: "Zone Terrain" }[where.zone] : ""}
                   {slot ? ` · ${slot.faceUp ? "face recto" : "face verso"}${E.isMonster(card) && where?.zone !== "stz" ? (slot.defense ? " en Défense" : " en Attaque") : ""}` : ""}
@@ -385,7 +411,7 @@ export function DeckTest({ entries, images, onClose }: { entries: Entry[]; image
                 </div>
               </div>
             ) : (
-              !list && !pending && (
+              !list && !pending && !preview && (
                 <div className="test-help">
                   <Layers3 size={22} />
                   <p>Cliquez sur une carte pour la voir et choisir une action, ou glissez-la vers une zone. Double-clic sur un monstre : changer de position. Cliquez sur une pile (Deck, Cimetière, Bannies, Extra Deck) pour la consulter.</p>

@@ -228,6 +228,8 @@ ses decks s'importent par lien.
   **archétypes** (retrouvés aussi par un nom de carte français, ex. « Angetélité » → Angelechy),
   un **nom de deck** ou un **auteur**. Chaque choix devient une étiquette ; une carte peut être
   **exclue** (« exclure »). Plusieurs cartes = decks qui les contiennent toutes.
+- Filtre **Archétype** : les 665 archétypes du catalogue avec leur nombre de cartes,
+  recherche en anglais ou par nom de carte français.
 - Filtres : type de deck, sources, **banlist** (conforme à la liste en vigueur ou à la prochaine
   liste, y compris vos changements annoncés), période ; tri par date de publication, mise à
   jour, ancienneté ou consultations. Chaque critère est vérifié sur la liste complète du deck.
@@ -236,7 +238,8 @@ ses decks s'importent par lien.
 - Les decks Master Duel suivent la banlist du jeu Master Duel : ils ne sont pas jugés sur la
   liste TCG et sont exclus du filtre banlist.
 - Le détail d'un deck montre ses cartes en français, les cartes au-dessus de leur limite, un
-  lien `ydke://` et **Importer comme nouveau deck** (sections au choix).
+  lien `ydke://` et **Importer comme nouveau deck** (sections au choix). Survoler une carte de
+  la liste l'affiche en grand à la place des résultats (carte française, caractéristiques, effet).
 
 ### Tester le deck
 
@@ -252,6 +255,8 @@ l'ancienne. Glisser une carte de la main vers une zone propose Invoquer / Poser 
 Spécialement ou Activer / Poser ; un clic affiche la carte et ses actions possibles.
 Tours et phases, Annuler (Ctrl+Z), LP des deux joueurs, attaque directe en Combat, dé, pièce,
 compteurs, jetons, consultation du Deck, du Cimetière, des bannies et de l'Extra Deck, journal.
+Survoler une carte (main, terrain, listes) l'affiche en grand dans le panneau latéral avec ses
+caractéristiques et son effet ; les actions restent celles de la carte sélectionnée.
 Les cartes désactivées et le Side Deck ne sont pas joués.
 
 ### Accès depuis le téléphone

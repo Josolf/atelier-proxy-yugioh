@@ -7,6 +7,8 @@ import { sectionsToYdke } from "../../deck-export.mjs";
 import { sectionTitle } from "../../deck-sections.mjs";
 import { Dialog, OptionHelp } from "../components";
 import { useStoredState } from "../useStoredState";
+import { CardPreview } from "../CardPreview";
+import type { CardData } from "../../render";
 import { useDeckBrowser, sourcesFor, type BrowserQuery, type FoundDeck } from "../useDeckBrowser";
 
 const SOURCE_LABELS: Record<string, string> = { ygoprodeck: "YGOPRODeck", mdm: "Master Duel Meta" };
@@ -108,7 +110,8 @@ function DeckTile({ deck, legality, onOpen, selected }: { deck: FoundDeck; legal
 }
 
 // Card names in French for a found deck, read from the local catalog.
-type CardName = { id: number; cardId: number; name: string; name_en?: string };
+type CardName = { id: number; cardId: number; name: string; name_en?: string; card: CardData };
+export type Hovered = { id: number; card: CardData } | null;
 function useCardNames(ids: number[]) {
   const [cards, setCards] = useState<Map<number, CardName>>(new Map());
   const key = useMemo(() => [...new Set(ids)].join(","), [ids]);
@@ -125,7 +128,7 @@ function useCardNames(ids: number[]) {
   return cards;
 }
 
-function DeckDetail({ deck, legality, busy, onImport, onClose }: { deck: FoundDeck; legality: string; busy: string; onImport: (deck: FoundDeck, sections: string[], missingLanguage: string) => void; onClose: () => void }) {
+function DeckDetail({ deck, legality, busy, onImport, onClose, onHover }: { deck: FoundDeck; legality: string; busy: string; onImport: (deck: FoundDeck, sections: string[], missingLanguage: string) => void; onClose: () => void; onHover: (card: Hovered) => void }) {
   const [missingLanguage, setMissingLanguage] = useState("fr");
   const all = useMemo(() => [...deck.sections.main, ...deck.sections.extra, ...deck.sections.side], [deck]);
   const cards = useCardNames(all);
@@ -138,7 +141,7 @@ function DeckDetail({ deck, legality, busy, onImport, onClose }: { deck: FoundDe
     return [...counts].map(([id, n]) => ({ id, n, card: cards.get(id) }));
   };
   return (
-    <aside className="browser-detail" aria-label={`Détail du deck ${deck.name}`}>
+    <aside className="browser-detail" aria-label={`Détail du deck ${deck.name}`} onMouseLeave={() => onHover(null)}>
       <header>
         <button className="icon-button browser-back" aria-label="Revenir aux résultats" onClick={onClose}>
           <ArrowLeft size={18} />
@@ -211,7 +214,14 @@ function DeckDetail({ deck, legality, busy, onImport, onClose }: { deck: FoundDe
             </h4>
             <ul>
               {rows(deck.sections[s]).map(({ id, n, card }) => (
-                <li key={id} className={card && issues.has(card.name) ? "over-limit" : ""}>
+                <li
+                  key={id}
+                  tabIndex={0}
+                  className={card && issues.has(card.name) ? "over-limit" : ""}
+                  onMouseEnter={() => card && onHover({ id, card: card.card })}
+                  onFocus={() => card && onHover({ id, card: card.card })}
+                  onBlur={() => onHover(null)}
+                >
                   <img src={`/api/images/${id}`} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
                   <span>
                     <strong>{n}×</strong> {card ? card.name : <em>Carte {id}</em>}
@@ -225,6 +235,73 @@ function DeckDetail({ deck, legality, busy, onImport, onClose }: { deck: FoundDe
         ) : null,
       )}
     </aside>
+  );
+}
+
+// Archetype filter: every archetype of the catalog, searchable in English or
+// through French card names, with its number of cards.
+type Archetype = { name: string; count: number; fr: string[] };
+let archetypeList: Promise<Archetype[]> | null = null;
+const loadArchetypes = () => (archetypeList ||= fetch("/api/archetypes/all").then((r) => (r.ok ? r.json() : [])).catch(() => ((archetypeList = null), [])));
+const plain = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function ArchetypePicker({ value, onChange }: { value: string; onChange: (name: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [all, setAll] = useState<Archetype[]>([]);
+  const [text, setText] = useState("");
+  const [viaFrench, setViaFrench] = useState<string[]>([]);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open) loadArchetypes().then(setAll);
+  }, [open]);
+  // French card names beyond the samples: ask the server (same as the search bar).
+  useEffect(() => {
+    if (!open || text.trim().length < 3) return setViaFrench([]);
+    const controller = new AbortController();
+    fetch(`/api/archetypes?q=${encodeURIComponent(text)}`, { signal: controller.signal }).then((r) => r.json()).then((list) => setViaFrench(list.map((a: any) => a.name))).catch(() => {});
+    return () => controller.abort();
+  }, [text, open]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !root.current?.contains(e.target as Node)) {
+        e.stopPropagation();
+        setOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close, true);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close, true);
+    };
+  }, [open]);
+  const q = plain(text.trim());
+  const shown = all.filter((a) => !q || plain(a.name).includes(q) || a.fr.some((n) => plain(n).includes(q)) || viaFrench.includes(a.name));
+  return (
+    <div className="archetype-picker" ref={root}>
+      <button type="button" className={`archetype-toggle ${value ? "set" : ""}`} aria-haspopup="listbox" aria-expanded={open} aria-label={`Archétype : ${value || "tous"}`} onClick={() => setOpen(!open)}>
+        <span>{value || "Tous les archétypes"}</span>
+      </button>
+      {open && (
+        <div className="archetype-menu">
+          <input autoFocus value={text} placeholder="Chercher un archétype (FR ou EN)…" aria-label="Chercher un archétype" onChange={(e) => setText(e.target.value)} />
+          <ul role="listbox" aria-label="Archétypes">
+            <li role="option" aria-selected={!value} onClick={() => { onChange(""); setOpen(false); }}>
+              <strong>Tous les archétypes</strong>
+            </li>
+            {shown.slice(0, 300).map((a) => (
+              <li key={a.name} role="option" aria-selected={value === a.name} onClick={() => { onChange(a.name); setOpen(false); setText(""); }}>
+                <strong>{a.name}</strong>
+                <small>{a.count} carte{a.count > 1 ? "s" : ""}{a.fr.length ? ` · ${a.fr.join(", ")}` : ""}</small>
+              </li>
+            ))}
+            {!all.length && <li className="fine">Chargement…</li>}
+            {all.length > 0 && !shown.length && <li className="fine">Aucun archétype trouvé.</li>}
+          </ul>
+          {shown.length > 300 && <p className="fine">Affinez la recherche pour voir les {shown.length - 300} autres.</p>}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -352,6 +429,15 @@ export function DeckBrowser({ hasNextList, busy, error, onImport, onClose }: { h
   const query = { ...stored, legality: stored.legality === "next" && !hasNextList ? "any" : stored.legality };
   const browser = useDeckBrowser(query);
   const [selected, setSelected] = useState<FoundDeck | null>(null);
+  // Hovered card of the open deck: shown large in place of the results.
+  const [hovered, setHovered] = useState<Hovered>(null);
+  const hideTimer = useRef<ReturnType<typeof setTimeout>>();
+  const hover = (card: Hovered) => {
+    clearTimeout(hideTimer.current);
+    if (card) setHovered(card);
+    else hideTimer.current = setTimeout(() => setHovered(null), 150);
+  };
+  useEffect(() => setHovered(null), [selected?.key]);
   const sentinel = useRef<HTMLDivElement>(null);
   const available = sourcesFor(query.category);
   const set = (patch: Partial<BrowserQuery>) => setQuery({ ...query, ...patch });
@@ -371,9 +457,18 @@ export function DeckBrowser({ hasNextList, busy, error, onImport, onClose }: { h
   return (
     <Dialog title="Explorer les decks" full onClose={onClose}>
       <div className={`deck-browser ${selected ? "has-detail" : ""}`}>
-        <div className="browser-main">
+        {selected && hovered && (
+          <div className="browser-hover" aria-live="polite">
+            <CardPreview card={hovered.card} artId={hovered.id} />
+          </div>
+        )}
+        <div className={`browser-main ${selected && hovered ? "covered" : ""}`}>
           <BrowserSearch query={query} setQuery={setQuery} />
           <div className="browser-filters">
+            <div className="filter-field">
+              <span>Archétype</span>
+              <ArchetypePicker value={query.archetype} onChange={(archetype) => set({ archetype })} />
+            </div>
             <label>
               <span>Type de deck</span>
               <select aria-label="Type de deck" value={query.category} onChange={(e) => set({ category: e.target.value })}>
@@ -463,7 +558,7 @@ export function DeckBrowser({ hasNextList, busy, error, onImport, onClose }: { h
           )}
         </div>
         {selected && error && <p className="notice error browser-import-error" role="alert">{error}</p>}
-        {selected && <DeckDetail key={selected.key} deck={selected} legality={query.legality} busy={busy} onImport={onImport} onClose={() => setSelected(null)} />}
+        {selected && <DeckDetail key={selected.key} deck={selected} legality={query.legality} busy={busy} onImport={onImport} onClose={() => setSelected(null)} onHover={hover} />}
       </div>
     </Dialog>
   );
