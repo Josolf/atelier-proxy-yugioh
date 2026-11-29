@@ -55,5 +55,6 @@
   "engines": {
     "node": ">=22.5"
   },
-  "description": "Proxies Yu-Gi-Oh! en français : decks, rendu des cartes, planches A4 à taille réelle, recherche de decks, test de deck et découpe machine."
+  "description": "Proxies Yu-Gi-Oh! en français : decks, rendu des cartes, planches A4 à taille réelle, recherche de decks, test de deck et découpe machine.",
+  "license": "MIT"
 }

@@ -173,4 +173,8 @@ Les polices, modèles de cartes et le dos de carte ne sont **pas inclus dans ce 
 - **Decks de la communauté** : [YGOPRODeck](https://ygoprodeck.com) et [Master Duel Meta](https://www.masterduelmeta.com).
 - **Dos de carte TCG** : Konami, fichier [Yugipedia](https://yugipedia.com/wiki/File:Back-EN.png).
 
+## Licence
+
+Le code d’Atelier Proxy est sous licence **[MIT](LICENSE)** : vous pouvez l’utiliser, le modifier et le partager en conservant la mention de licence. Elle ne couvre ni le moteur adapté de YGO Carder (`lib/ygocarder`, conditions de son auteur), ni les ressources téléchargées à l’installation, ni les cartes et illustrations.
+
 *Yu-Gi-Oh!* est une marque de Konami. Ce projet n’est ni produit, ni approuvé par Konami.
