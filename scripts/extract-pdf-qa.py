@@ -1,9 +1,10 @@
-import sys
 import json
+import sys
 from pathlib import Path
 from pypdf import PdfReader
 from pypdf.generic import ContentStream
 
+# Usage: python scripts/extract-pdf-qa.py chemin/vers/decks-regroupes.pdf
 reader = PdfReader(sys.argv[1])
 target = Path('tmp/pdfs/lag-qa')
 target.mkdir(parents=True, exist_ok=True)

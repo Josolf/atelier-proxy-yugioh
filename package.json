@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "setup": "node scripts/setup-assets.mjs",
+    "prebuild": "node scripts/setup-assets.mjs",
     "dev": "node server/index.mjs",
     "start": "node server/index.mjs --production",
     "build": "vite build",
@@ -49,5 +51,9 @@
     "typescript": "^5.9.0",
     "typescript-eslint": "^8.71.2",
     "vite": "^6.4.1"
-  }
+  },
+  "engines": {
+    "node": ">=22.5"
+  },
+  "description": "Proxies Yu-Gi-Oh! en français : decks, rendu des cartes, planches A4 à taille réelle, recherche de decks, test de deck et découpe machine."
 }
