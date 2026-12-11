@@ -28,7 +28,7 @@ echo 3/3 Raccourci du menu Demarrer...
 powershell -NoProfile -ExecutionPolicy Bypass -File "desktop\install-shortcut.ps1"
 echo.
 echo Installation terminee. Lancez "Atelier Proxy" depuis le menu Demarrer.
-start "" "Atelier Proxy.exe"
+start "" "%~dp0Atelier Proxy.cmd"
 pause
 exit /b 0
 :fail
