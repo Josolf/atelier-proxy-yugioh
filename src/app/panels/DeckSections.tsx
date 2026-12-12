@@ -152,6 +152,7 @@ export function DeckSections(props: any) {
           <section
             key={section}
             aria-label={sectionTitle(section)}
+            data-section={section}
             className={`deck-section ${dropSection === section ? "drop-active" : ""}`}
             onDragOver={(e) => {
               if (dragging.current && !busy) {
