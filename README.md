@@ -171,6 +171,8 @@ npm test           # tests unitaires seuls
 - `scripts/` : installation des ressources, scénarios de test navigateur (`*-e2e.mjs`, Playwright + Chrome) et génération des captures (`screenshots.mjs`).
 - `desktop/` : lanceur Windows (`launcher.mjs`, démarré par `Atelier Proxy.cmd` ; test réel : `desktop/test-launcher.ps1`).
 
+L’icône de l’application se dessine dans `public/favicon.svg` ; `node scripts/build-icons.mjs` en régénère les PNG et les `.ico`.
+
 Pour produire la version portable d’une release : `npm run build`, puis `npm run release` (Windows). Le ZIP vérifié et son empreinte SHA-256 sont créés dans `tmp/release`.
 
 Les polices, modèles de cartes et le dos de carte ne sont **pas inclus dans ce dépôt** : `npm run setup` (lancé automatiquement par `npm run build`) les télécharge depuis leurs sources d’origine, à la version testée.
