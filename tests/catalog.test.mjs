@@ -84,6 +84,18 @@ test('Transport des textes : vrais et faux br, CRLF, effets Pendule et paragraph
   assert.equal(cardFields(pend).pendulumEffect,'Pendule\nSuite.');
 });
 
+test("Catalogue : texte français retrouvé quand YGOPRODeck change l'identifiant principal", () => {
+  // Odd-Eyes Pendulum Dragon : 16178681 devenu 16178683, sources FR restées sur l'ancien.
+  const source = snapshot();
+  source.english = [{ ...base(16178683), card_images: [{ id: 16178683 }, { id: 16178681 }] }];
+  source.french = [];
+  source.community = [french(16178681)];
+  const [card] = mergeCatalog(source, [], [{ ...french(16178681), name: "Wiki 16178681" }]);
+  assert.equal(card.id, 16178683);
+  assert.equal(card.language, "fr");
+  assert.equal(card.name, "Wiki 16178681");
+  assert.equal(card.translationError, undefined);
+});
 test("Catalogue : union complète et recherche par nom FR/EN, archétype, alias et identifiant", () => {
   const source = snapshot();
   source.english.push({
