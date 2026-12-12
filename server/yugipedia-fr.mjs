@@ -2,6 +2,7 @@ import {load} from 'cheerio';
 import {readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {atomicJson} from './catalog-sources.mjs';
+import {politeQueue} from './polite-queue.mjs';
 import {normalizeCardText} from '../src/card-text.mjs';
 import {looksEnglish} from '../src/domain.mjs';
 
@@ -29,17 +30,22 @@ export function parseYugipedia(html,card) {
 export function yugipediaFrench(cache,fetcher=fetch,now=Date.now) {
   const file=path.join(cache,'yugipedia-fr-v1.json');
   const texts=new Map(),failed=new Map(),pending=new Map();
-  let queue=Promise.resolve(),unavailableUntil=0;
+  const queue=politeQueue();
+  let unavailableUntil=0;
   const init=readFile(file,'utf8').then(v=>{for(const t of JSON.parse(v).cards||[])texts.set(t.id,t);}).catch(()=>{});
   return {
     async entries(){await init;return [...texts.values()];},
-    async resolve(card,{force=false}={}) {
+    async resolve(card,{force=false,background=false,skip}={}) {
       await init;
       const saved=texts.get(card.id);
       if(!force&&saved&&now()-saved.updatedAt<86400000)return saved;
       if(unavailableUntil>now()||(!force&&(failed.get(card.id)||0)>now()))return saved;
-      if(pending.has(card.id))return pending.get(card.id);
-      const job=queue.then(async()=>{
+      if(pending.has(card.id)){
+        const waiting=pending.get(card.id);
+        if(!background)waiting.promote();
+        return waiting.promise;
+      }
+      const {promise:job,promote}=queue.run(async()=>{
         if(unavailableUntil>now())return saved;
         try {
           const url=`https://yugipedia.com/api.php?action=parse&page=${card.id}&prop=text&format=json&redirects=1`;
@@ -50,9 +56,8 @@ export function yugipediaFrench(cache,fetcher=fetch,now=Date.now) {
           const text={...parseYugipedia(value.parse.text['*'],card),updatedAt:now()};
           texts.set(card.id,text);await atomicJson(file,{cards:[...texts.values()]});return text;
         }catch(error){if(['TypeError','TimeoutError','AbortError'].includes(error.name))unavailableUntil=now()+60000;failed.set(card.id,now()+5*60000);return saved;}
-      });
-      queue=job.catch(()=>{}).then(()=>new Promise(r=>setTimeout(r,350)));
-      pending.set(card.id,job);
+      },{background,skip,fallback:saved});
+      pending.set(card.id,{promise:job,promote});
       try{return await job;}finally{pending.delete(card.id);}
     }
   };

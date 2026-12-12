@@ -96,6 +96,23 @@ test("Catalogue : texte français retrouvé quand YGOPRODeck change l'identifian
   assert.equal(card.name, "Wiki 16178681");
   assert.equal(card.translationError, undefined);
 });
+test("Recherche : réponse sans attendre les vérifications officielles lentes, poursuivies en arrière-plan", async () => {
+  let release;
+  const slow = { ...official(), resolve: () => new Promise((r) => (release = r)) };
+  const source = snapshot();
+  source.french = []; // carte sans texte FR connu : vérification officielle lancée
+  const catalog = createCatalog({ cache: ".", now: () => 1000001, official: slow, wiki: { resolve: async () => undefined }, readSnapshot: async () => source, searchBudget: 50 });
+  const started = Date.now();
+  const result = await catalog.search("English 1", 0, {});
+  assert.ok(Date.now() - started < 2000);
+  assert.equal(typeof release, "function", "la vérification officielle doit être lancée");
+  assert.equal(result.total, 1);
+  assert.equal(result.data[0].name, "English 1");
+  // Le texte trouvé ensuite met à jour le catalogue pour les recherches suivantes.
+  release({ ...french(), textSource: "Konami FR" });
+  await flush();
+  assert.equal((await catalog.search("English 1", 0, {})).data[0].name, "Carte française 1");
+});
 test("Catalogue : union complète et recherche par nom FR/EN, archétype, alias et identifiant", () => {
   const source = snapshot();
   source.english.push({
