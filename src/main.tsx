@@ -1058,11 +1058,7 @@ function App() {
       )}
       <header className="topbar">
         <a href="/" className="brand" aria-label="Atelier Proxy, accueil">
-          <span className="brand-mark">
-            <span />
-            <span />
-            <span />
-          </span>
+          <img className="brand-mark" src="/favicon.svg" alt="" width={42} height={42} />
           <span>
             Atelier <strong>Proxy</strong>
             <small>Yu-Gi-Oh! · laboratoire de decks</small>

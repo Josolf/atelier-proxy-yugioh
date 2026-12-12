@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Atelier Proxy</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2f4d6e"/>
+      <stop offset="0.55" stop-color="#1c2c44"/>
+      <stop offset="1" stop-color="#141c33"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.62" cy="0.42" r="0.55">
+      <stop offset="0" stop-color="#5b8fe0" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#5b8fe0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe7a3"/>
+      <stop offset="0.45" stop-color="#f2b84b"/>
+      <stop offset="1" stop-color="#c47a1c"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a6fc4"/>
+      <stop offset="1" stop-color="#22417a"/>
+    </linearGradient>
+    <linearGradient id="back" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8fb4ea"/>
+      <stop offset="1" stop-color="#4f78b8"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="112" fill="url(#glow)"/>
+
+  <g transform="translate(-14 0)">
+  <!-- Carte arrière -->
+  <g transform="rotate(-14 230 270)">
+    <rect x="128" y="120" width="190" height="276" rx="20" fill="url(#back)" opacity="0.9"/>
+    <rect x="146" y="138" width="154" height="240" rx="12" fill="none" stroke="#e6efff" stroke-opacity="0.55" stroke-width="6"/>
+  </g>
+
+  <!-- Carte avant : cadre doré, étoile -->
+  <g transform="rotate(9 300 262)">
+    <rect x="196" y="110" width="200" height="290" rx="22" fill="url(#gold)"/>
+    <rect x="212" y="126" width="168" height="258" rx="14" fill="url(#face)"/>
+    <path d="M296 176 C304 230 318 244 364 255 C318 266 304 280 296 334 C288 280 274 266 228 255 C274 244 288 230 296 176 Z"
+          fill="url(#gold)"/>
+    <circle cx="296" cy="255" r="12" fill="#fff6d6"/>
+  </g>
+
+  </g>
+
+  <!-- Repères de coupe -->
+  <g stroke="#ffe7a3" stroke-width="10" stroke-linecap="round" fill="none" opacity="0.9">
+    <path d="M70 128 V70 H128"/>
+    <path d="M384 70 H442 V128"/>
+    <path d="M442 384 V442 H384"/>
+    <path d="M128 442 H70 V384"/>
+  </g>
+</svg>

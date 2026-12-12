@@ -84,6 +84,35 @@ test('Transport des textes : vrais et faux br, CRLF, effets Pendule et paragraph
   assert.equal(cardFields(pend).pendulumEffect,'Pendule\nSuite.');
 });
 
+test("Catalogue : texte français retrouvé quand YGOPRODeck change l'identifiant principal", () => {
+  // Odd-Eyes Pendulum Dragon : 16178681 devenu 16178683, sources FR restées sur l'ancien.
+  const source = snapshot();
+  source.english = [{ ...base(16178683), card_images: [{ id: 16178683 }, { id: 16178681 }] }];
+  source.french = [];
+  source.community = [french(16178681)];
+  const [card] = mergeCatalog(source, [], [{ ...french(16178681), name: "Wiki 16178681" }]);
+  assert.equal(card.id, 16178683);
+  assert.equal(card.language, "fr");
+  assert.equal(card.name, "Wiki 16178681");
+  assert.equal(card.translationError, undefined);
+});
+test("Recherche : réponse sans attendre les vérifications officielles lentes, poursuivies en arrière-plan", async () => {
+  let release;
+  const slow = { ...official(), resolve: () => new Promise((r) => (release = r)) };
+  const source = snapshot();
+  source.french = []; // carte sans texte FR connu : vérification officielle lancée
+  const catalog = createCatalog({ cache: ".", now: () => 1000001, official: slow, wiki: { resolve: async () => undefined }, readSnapshot: async () => source, searchBudget: 50 });
+  const started = Date.now();
+  const result = await catalog.search("English 1", 0, {});
+  assert.ok(Date.now() - started < 2000);
+  assert.equal(typeof release, "function", "la vérification officielle doit être lancée");
+  assert.equal(result.total, 1);
+  assert.equal(result.data[0].name, "English 1");
+  // Le texte trouvé ensuite met à jour le catalogue pour les recherches suivantes.
+  release({ ...french(), textSource: "Konami FR" });
+  await flush();
+  assert.equal((await catalog.search("English 1", 0, {})).data[0].name, "Carte française 1");
+});
 test("Catalogue : union complète et recherche par nom FR/EN, archétype, alias et identifiant", () => {
   const source = snapshot();
   source.english.push({

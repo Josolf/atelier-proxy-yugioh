@@ -8,9 +8,12 @@ des planches A4 de neuf cartes de **59 × 86 mm**.
 ## Démarrer
 
 Cherchez **Atelier Proxy** dans le menu Démarrer Windows, ou double-cliquez sur
-**Atelier Proxy.exe**. Le lanceur démarre le serveur local en arrière-plan si
-nécessaire et ouvre l’application dans Chrome/Edge, sans console à garder ouverte.
-Conservez le fichier EXE dans ce dossier : c’est un lanceur, pas un paquet autonome.
+**Atelier Proxy.cmd**. Le lanceur démarre le serveur local en arrière-plan si
+nécessaire et ouvre l’application dans Chrome/Edge, sans console à garder ouverte
+(une fenêtre s’affiche seulement quelques secondes pendant le démarrage).
+Conservez ce fichier dans son dossier : c’est un lanceur, pas un paquet autonome.
+Il est exécuté par Node.js (signé) plutôt que par un EXE non signé, que le contrôle
+intelligent des applications de Windows 11 bloquerait.
 Le lanceur ne crée pas de serveur supplémentaire s’il est déjà démarré. Après une mise
 à jour des fichiers de l’application, il remplace automatiquement un serveur qui exécute
 encore l’ancien code : relancer Atelier Proxy suffit, sans redémarrer Windows.
@@ -30,9 +33,10 @@ npm run build
 npm start
 ```
 
-Une archive portable peut contenir `runtime\node.exe`, `node_modules`, `dist`,
-`server`, `src`, `lib`, `data` et `.local`. Dans ce cas, double-cliquez sur
-`Demarrer portable.cmd` : aucune installation de Node.js n'est nécessaire.
+La version portable publiée dans les Releases GitHub (`npm run release`) contient
+`runtime\node.exe`, `node_modules`, `dist`, `server`, `src` et `data`. Double-cliquez
+sur `Atelier Proxy.cmd` : aucune installation de Node.js n'est nécessaire.
+`Demarrer portable.cmd` lance le même serveur dans une console de diagnostic.
 Le dossier `.local` contient les decks et réglages de cet ordinateur ; copiez-le
 seulement si vous souhaitez les transférer aussi.
 
@@ -498,12 +502,12 @@ d’enregistrement (simulé, sans écrire dans un dossier personnel).
 Les PDF ont été rendus et inspectés visuellement ; `scripts/check-pdf.py`
 contrôle leur géométrie avec `pdfplumber`. Aucune impression physique n’a été lancée.
 
-Le lanceur Windows est reproductible avec `desktop/build.ps1` (.NET Framework).
+Le lanceur Windows est `desktop/launcher.mjs`, démarré par `Atelier Proxy.cmd`.
 Son contrôle de démarrage utilise `127.0.0.1` : il ne dépend pas du délai de
 résolution IPv6 de `localhost`. L’adresse affichée dans le navigateur reste
-inchangée. `desktop/test-launcher.ps1` teste le démarrage réel de l’EXE sur les
+inchangée. `desktop/test-launcher.ps1` teste le démarrage réel du lanceur sur les
 ports isolés 3013 à 3015 : second lancement sans doublon, remplacement d’un serveur
-obsolète et passage au port suivant s’il est occupé, puis arrête ses serveurs temporaires. `Atelier Proxy.exe --diagnose` vérifie le serveur habituel sans ouvrir
+obsolète et passage au port suivant s’il est occupé, puis arrête ses serveurs temporaires. `Atelier Proxy.cmd --diagnose` vérifie le serveur habituel sans ouvrir
 de navigateur et écrit le résultat dans `.cache/launcher-diagnostic.log`.
 `desktop/install-shortcut.ps1` installe uniquement le raccourci de l’utilisateur
 courant, sans droits administrateur ni démarrage automatique à l’ouverture de session.

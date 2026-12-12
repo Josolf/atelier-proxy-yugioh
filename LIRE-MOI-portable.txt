@@ -1,9 +1,16 @@
-ATELIER PROXY - VERSION PORTABLE
+ATELIER PROXY - VERSION PORTABLE (Windows)
 
-1. Decompressez tout le ZIP dans un dossier.
-2. Double-cliquez sur « Demarrer portable.cmd ».
-3. Gardez la fenetre noire ouverte pendant l'utilisation.
-4. Ouvrez http://localhost:3000 si le navigateur ne s'ouvre pas automatiquement.
+Aucune installation : Node.js et toutes les dependances sont inclus.
 
-Cette archive contient Node.js portable et les dependances necessaires.
-Le dossier .local contient les decks et reglages sauvegardes.
+1. Faites un clic droit sur le ZIP > Extraire tout..., dans un dossier de votre choix
+   (par exemple Documents\Atelier Proxy). Ne lancez pas l'application depuis le ZIP.
+2. Double-cliquez sur « Atelier Proxy.cmd ».
+   L'application s'ouvre dans Chrome ou Edge apres quelques secondes.
+3. Facultatif : « Ajouter au menu Demarrer.cmd » cree un raccourci Atelier Proxy
+   dans le menu Demarrer.
+
+En cas de probleme, « Demarrer portable.cmd » lance le serveur dans une console
+qui affiche la cause precise (laissez-la ouverte, puis ouvrez http://localhost:3000).
+
+Le dossier .local contient vos decks et reglages : conservez-le lors d'une mise a jour
+(copiez-le dans le dossier de la nouvelle version).

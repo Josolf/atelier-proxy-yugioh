@@ -14,10 +14,12 @@ export function createCatalog({
   wiki = yugipediaFrench(cache),
   now = Date.now,
   ttl = 24 * 3600000,
+  searchBudget = 2500,
   readSnapshot,
   saveSnapshot,
 } = {}) {
   const file = path.join(cache, "catalog-v3.json");
+  let searchGeneration = 0;
   let snapshot,
     cards = [],
     byId = new Map(),
@@ -126,7 +128,7 @@ export function createCatalog({
       refresh().catch(() => {});
     return cards;
   }
-  async function resolveMany(found, retryFrench = false) {
+  async function resolveMany(found, retryFrench = false, lookup = {}) {
     return Promise.all(
       found.map(async (card) => {
         if (
@@ -139,7 +141,7 @@ export function createCatalog({
             now() - (card.textUpdatedAt || 0) < 7 * 86400000)
         )
           return card;
-        const text = await official.resolve(card, {force:retryFrench}) || await wiki.resolve(card,{force:retryFrench});
+        const text = await official.resolve(card, {force:retryFrench, ...lookup}) || await wiki.resolve(card,{force:retryFrench, ...lookup});
         const translated = applyFrench(card, text);
         if (translated) {
           translated.aliases=[...new Set([...(card.aliases||[]),card.name])];
@@ -229,7 +231,16 @@ export function createCatalog({
       const approximate=matches.length===0&&!!query.trim();
       if(approximate)matches=suggestCards(cards,query);
       if(hasFilters(filters))matches=matches.filter(c=>matchesFilters(c,filters));
-      const data = await resolveMany(matches.slice(offset, offset + 40));
+      // Official French lookups are queued one at a time (politeness towards
+      // Konami and Yugipedia): a cold page of 40 results took 25-40 s. Answer
+      // with the texts known after a short wait; the lookups go on in the
+      // background, update the shared catalog objects and serve the next search.
+      // They give way to the lookups someone waits for (adding a card to a
+      // deck: ids()) and are dropped once a newer search replaces this one.
+      const page = matches.slice(offset, offset + 40);
+      const generation = ++searchGeneration;
+      const resolving = resolveMany(page, false, { background: true, skip: () => generation !== searchGeneration }).catch(() => page);
+      const data = await Promise.race([resolving, new Promise((r) => setTimeout(() => r(page), searchBudget).unref?.())]);
       return { data, total: matches.length, catalog: status(), warning, approximate:approximate&&matches.length>0 };
     },
   };

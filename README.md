@@ -106,13 +106,22 @@ Le détail de chaque réglage est dans le **[guide complet](docs/GUIDE.md)**.
 
 ## Installation (Windows)
 
+### Version portable (recommandée, rien à installer)
+
+1. Téléchargez **`Atelier-Proxy-…-windows-x64.zip`** depuis la **[dernière release](https://github.com/Josolf/atelier-proxy-yugioh/releases/latest)**. Node.js, les dépendances, l’application compilée et les ressources de rendu sont inclus.
+2. Clic droit sur le ZIP, **Extraire tout…**, dans un dossier (par exemple `Documents\Atelier Proxy`).
+3. Double-cliquez sur **`Atelier Proxy.cmd`**. L’application s’ouvre dans Chrome ou Edge après quelques secondes.
+4. Facultatif : **`Ajouter au menu Demarrer.cmd`** crée un raccourci **Atelier Proxy** dans le menu Démarrer.
+
+### Depuis le code source
+
 1. Installez **[Node.js](https://nodejs.org)**, version LTS (22.5 ou plus récente).
-2. Téléchargez le projet : bouton vert **Code** puis **Download ZIP** sur cette page, et décompressez-le dans un dossier (par exemple `Documents\Atelier Proxy`).
+2. Téléchargez le projet : bouton vert **Code** puis **Download ZIP** sur cette page, et décompressez-le dans un dossier.
 3. Double-cliquez sur **`Installer.cmd`**. Il installe les dépendances, télécharge les ressources de rendu (environ 100 Mo, une seule fois), compile l’application et ajoute **Atelier Proxy** au menu Démarrer.
 4. Lancez **Atelier Proxy** depuis le menu Démarrer. L’application s’ouvre dans Chrome ou Edge.
 
 > [!NOTE]
-> Gardez le dossier à son emplacement : le raccourci et `Atelier Proxy.exe` lancent l’application depuis ce dossier. Vos decks sont enregistrés dans son sous-dossier `.local`.
+> Gardez le dossier à son emplacement : le raccourci et `Atelier Proxy.cmd` lancent l’application depuis ce dossier. Vos decks sont enregistrés dans son sous-dossier `.local`. Le lanceur n’est pas un programme `.exe` : il passe par Node.js, signé par l’OpenJS Foundation, et n’est donc pas bloqué par le contrôle intelligent des applications de Windows 11.
 
 ## Installation (macOS, Linux ou manuelle)
 
@@ -160,7 +169,11 @@ npm test           # tests unitaires seuls
 - `server/` : serveur Express local (catalogue, textes français, banlist, recherche de decks, sauvegardes, accès téléphone).
 - `lib/ygocarder/` : moteur de rendu des cartes, adapté de YGO Carder.
 - `scripts/` : installation des ressources, scénarios de test navigateur (`*-e2e.mjs`, Playwright + Chrome) et génération des captures (`screenshots.mjs`).
-- `desktop/` : lanceur Windows (`Launcher.cs`, compilé par `build.ps1`).
+- `desktop/` : lanceur Windows (`launcher.mjs`, démarré par `Atelier Proxy.cmd` ; test réel : `desktop/test-launcher.ps1`).
+
+L’icône de l’application se dessine dans `public/favicon.svg` ; `node scripts/build-icons.mjs` en régénère les PNG et les `.ico`.
+
+Pour produire la version portable d’une release : `npm run build`, puis `npm run release` (Windows). Le ZIP vérifié et son empreinte SHA-256 sont créés dans `tmp/release`.
 
 Les polices, modèles de cartes et le dos de carte ne sont **pas inclus dans ce dépôt** : `npm run setup` (lancé automatiquement par `npm run build`) les télécharge depuis leurs sources d’origine, à la version testée.
 

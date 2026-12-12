@@ -1,6 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $projectPath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-$launcherPath = Join-Path $projectPath 'Atelier Proxy.exe'
+$launcherPath = Join-Path $projectPath 'desktop\launcher.mjs'
+$nodePath = (Get-Command node -ErrorAction Stop).Source
 $testPort = 3013
 foreach ($port in $testPort..($testPort + 2)) {
     if (Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue) {
@@ -8,7 +9,7 @@ foreach ($port in $testPort..($testPort + 2)) {
     }
 }
 function Launch([int]$timeout) {
-    $run = Start-Process -FilePath $launcherPath -ArgumentList '--diagnose',"--test-port=$testPort" -WindowStyle Hidden -PassThru
+    $run = Start-Process -FilePath $nodePath -ArgumentList "`"$launcherPath`"",'--diagnose',"--test-port=$testPort" -WindowStyle Hidden -PassThru
     if (!$run.WaitForExit($timeout)) { throw 'Le lanceur ne termine pas son diagnostic.' }
     if ($run.ExitCode -ne 0) { throw 'Echec du lanceur. Consultez .cache/launcher-diagnostic.log.' }
 }
@@ -21,7 +22,7 @@ try {
     $created += $first
     $status = Invoke-RestMethod "http://127.0.0.1:$testPort/api/health"
     if ($status.app -ne 'atelier-proxy' -or $status.version -ne 2 -or !$status.build) { throw 'Mauvais serveur.' }
-    Write-Output "PASS: demarrage a froid par EXE, serveur PID=$first, HTTP OK."
+    Write-Output "PASS: demarrage a froid par le lanceur, serveur PID=$first, HTTP OK."
     Launch 15000
     if ((Owner $testPort) -ne $first) { throw 'Le lanceur a remplace un serveur a jour.' }
     Write-Output 'PASS: second lancement, reutilisation du meme serveur sans doublon.'

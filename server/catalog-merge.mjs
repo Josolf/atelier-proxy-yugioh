@@ -67,6 +67,11 @@ export function mergeCatalog(snapshot, official = [], wiki = []) {
   const community = new Map(snapshot.community.map((c) => [c.id, c]));
   const verified = new Map(official.map((c) => [c.id, c]));
   const wikiTexts = new Map(wiki.map(c=>[c.id,c]));
+  // YGOPRODeck sometimes promotes another artwork to the main ID (e.g. Odd-Eyes
+  // Pendulum Dragon 16178681 -> 16178683): French sources may still use the
+  // previous one, so also try the alternative artwork IDs and the beta ID.
+  const ids = (base) => [base.id, ...(base.card_images || []).map((i) => i.id), base.beta_id].filter(Boolean);
+  const find = (map, base) => { for (const id of ids(base)) if (map.has(id)) return map.get(id); };
   return snapshot.english.map((base) => {
     const card = {
       ...base,
@@ -76,17 +81,17 @@ export function mergeCatalog(snapshot, official = [], wiki = []) {
       translationError:
         "Texte français non disponible. Choisissez explicitement l’anglais original ou actualisez les textes du deck.",
     };
-    const localized = french.get(base.id);
-    const supplement = community.get(base.id) || community.get(base.beta_id);
+    const localized = find(french, base);
+    const supplement = find(community, base);
     const fromApi = localized && {
       ...localized,
       textSource: "YGOPRODeck FR",
       textSourceUrl: "https://ygoprodeck.com/api-guide/",
     };
     return (
-      applyFrench(card, verified.get(base.id)) ||
+      applyFrench(card, find(verified, base)) ||
       applyFrench(card, fromApi) ||
-      applyFrench(card, wikiTexts.get(base.id)) ||
+      applyFrench(card, find(wikiTexts, base)) ||
       applyFrench(card, supplement) ||
       applyFrench(card, provisionalFrench(card)) ||
       card

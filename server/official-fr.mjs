@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { looksEnglish, normalize } from "../src/domain.mjs";
 import { atomicJson } from "./catalog-sources.mjs";
+import { politeQueue } from "./polite-queue.mjs";
 import { normalizeCardText } from '../src/card-text.mjs';
 
 const base = "https://www.db.yugioh-card.com/yugiohdb/card_search.action";
@@ -74,16 +75,20 @@ export function officialFrench(cache, fetcher = fetch, now = Date.now) {
     failed = new Map(),
     pending = new Map(),
     searches = new Map();
-  let queue = Promise.resolve(),
-    unavailableUntil = 0;
+  const queue = politeQueue();
+  let unavailableUntil = 0;
   const initialized = readFile(file, "utf8")
     .then((v) => {
       for (const text of JSON.parse(v).cards || []) texts.set(text.id, text);
     })
     .catch(() => {});
-  function scheduled(key, url, parse) {
-    if (pending.has(key)) return pending.get(key);
-    const job = queue.then(async () => {
+  function scheduled(key, url, parse, options = {}) {
+    if (pending.has(key)) {
+      const waiting = pending.get(key);
+      if (!options.background) waiting.promote();
+      return waiting.promise;
+    }
+    const { promise: job, promote } = queue.run(async () => {
       if (unavailableUntil > now())
         throw new Error(
           "Source officielle temporairement indisponible. Les résultats locaux restent accessibles.",
@@ -104,11 +109,8 @@ export function officialFrench(cache, fetcher = fetch, now = Date.now) {
         throw new Error(`Source officielle indisponible (${response.status}).`);
       }
       return parse(await response.text());
-    });
-    queue = job
-      .catch(() => {})
-      .then(() => new Promise((r) => setTimeout(r, 350)));
-    pending.set(key, job);
+    }, options);
+    pending.set(key, { promise: job, promote });
     job.then(
       () => pending.delete(key),
       () => pending.delete(key),
@@ -124,13 +126,13 @@ export function officialFrench(cache, fetcher = fetch, now = Date.now) {
       failed.clear();
       searches.clear();
     },
-    async resolve(card, {force = false} = {}) {
+    async resolve(card, {force = false, background = false, skip} = {}) {
       await initialized;
       const saved = texts.get(card.id);
       if (!force && saved && now() - saved.updatedAt < 7 * 86400000) return saved;
       if (!card.konami_id || (!force && (failed.get(card.id) || 0) > now())) return saved;
       try {
-        return await scheduled(
+        const text = await scheduled(
           `card:${card.id}`,
           `${base}?ope=2&cid=${card.konami_id}&request_locale=fr`,
           async (html) => {
@@ -139,7 +141,10 @@ export function officialFrench(cache, fetcher = fetch, now = Date.now) {
             await atomicJson(file, { cards: [...texts.values()] });
             return text;
           },
+          { background, skip },
         );
+        // Undefined when a background lookup was dropped (search superseded).
+        return text ?? saved;
       } catch {
         failed.set(card.id, now() + 5 * 60000);
         return saved;
